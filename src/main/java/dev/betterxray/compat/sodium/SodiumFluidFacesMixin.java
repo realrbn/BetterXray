@@ -18,7 +18,12 @@ public abstract class SodiumFluidFacesMixin {
     private void xray$visible(BlockGetter view, BlockPos pos, Direction face, FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
         if (!XRayState.enabled()) return;
         BlockState neighbor = view.getBlockState(pos.relative(face));
+        // 26.4 removed Fluid.isSame; FluidState.is(Fluid) compares the same way (source and flowing match).
+        //? if >=26.4 {
+        /*if (!XRayState.selected(neighbor)) cir.setReturnValue(!neighbor.getFluidState().is(fluid.getType()));
+        *///?} else {
         if (!XRayState.selected(neighbor)) cir.setReturnValue(!neighbor.getFluidState().getType().isSame(fluid.getType()));
+        //?}
     }
     // Sodium 0.9.3 folded the (own, neighbor, face, height) overload into this one; both 0.9.2 and 0.9.3 have it.
     @Inject(method = "isFluidSideExposed(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;F)Z", at = @At("HEAD"), cancellable = true)

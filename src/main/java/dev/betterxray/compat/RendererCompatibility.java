@@ -2,11 +2,11 @@ package dev.betterxray.compat;
 
 import dev.betterxray.XRayClient;
 import dev.betterxray.render.*;
-//? if fabric && >=26.1 {
+//? if fabric && >=26.1 && <26.4 {
 import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
-//?} else if fabric && >=1.21.4 {
+//?} else if fabric && >=1.21.4 && <26.1 {
 /*import net.fabricmc.fabric.api.renderer.v1.Renderer;
-*///?} else if fabric {
+*///?} else if fabric && <1.21.4 {
 /*import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 *///?}
 import java.lang.reflect.Method;
@@ -21,8 +21,9 @@ public final class RendererCompatibility {
     private static String rendererName = "vanilla";
 
     public static void initialize() {
-        //? if !fabric {
-        /*// (Neo)Forge has no FRAPI: terrain is meshed by vanilla's block renderer or by Sodium/Embeddium, both patched.
+        //? if !fabric || >=26.4 {
+        /*// (Neo)Forge and Fabric 26.4 (Fabric API ships no renderer API/Indigo there yet) have no FRAPI: terrain is
+        // meshed by vanilla's block renderer or by Sodium/Embeddium, both patched.
         rendererSupported = true;
         *///?} else {
         //? if >=1.21.4 {

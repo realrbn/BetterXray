@@ -3,6 +3,9 @@ package dev.betterxray.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.betterxray.render.XRayState;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+*///?}
 //? if >=1.20.5 {
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
@@ -33,11 +36,19 @@ public abstract class TranslucentSortMixin {
     *///?} else
     private static final String COMPILE = "compile";
 
+    //? if >=26.4 {
+    /*@WrapOperation(method = COMPILE, at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/vertex/MeshData;sortQuads(Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lcom/mojang/blaze3d/vertex/MeshData$SortState;"))
+    private MeshData.SortState xray$unsorted(MeshData mesh, ByteBufferBuilder indices, VertexSorting sorting,
+                                             ChunkSectionLayer layer, Operation<MeshData.SortState> original) {
+        return XRayState.enabled() ? null : original.call(mesh, indices, sorting, layer);
+    *///?} else {
     @WrapOperation(method = COMPILE, at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/vertex/MeshData;sortQuads(Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;Lcom/mojang/blaze3d/vertex/VertexSorting;)Lcom/mojang/blaze3d/vertex/MeshData$SortState;"))
     private MeshData.SortState xray$unsorted(MeshData mesh, ByteBufferBuilder indices, VertexSorting sorting,
                                              Operation<MeshData.SortState> original) {
         return XRayState.enabled() ? null : original.call(mesh, indices, sorting);
+    //?}
     }
 }
 //?} else {

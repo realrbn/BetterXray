@@ -13,7 +13,8 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:${sc.current.version}")
+    // Pre-release targets pin the game build (minecraft_version); Stonecutter conditions use the release number.
+    minecraft("com.mojang:minecraft:${findProperty("minecraft_version") ?: sc.current.version}")
     loomx.applyMojangMappings()
     modImplementation("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
@@ -77,7 +78,8 @@ tasks.withType<Jar>().configureEach {
 tasks.processResources {
     val props = mapOf(
         "version" to project.version.toString(),
-        "minecraft_version" to sc.current.version,
+        // Pre-release targets widen the exact game version (minecraft_dependency in gradle.properties).
+        "minecraft_version" to (project.findProperty("minecraft_dependency") ?: sc.current.version).toString(),
         // Declared minimums; default to the versions the build was compiled and tested against.
         "loader_version" to (project.findProperty("fabric_loader_min") ?: project.property("fabric_loader_version")).toString(),
         "fabric_api_version" to (project.findProperty("fabric_api_min") ?: project.property("fabric_api_version")).toString(),
@@ -228,6 +230,12 @@ if (hasClientGameTests) {
     }
 }
 
+// 26.4 picks Vulkan by default; -Popengl forces OpenGL.
+if (hasProperty("opengl")) {
+    loom.runs.configureEach {
+        programArgs("--graphicsBackend", "OPENGL")
+    }
+}
 if (hasProperty("vulkan")) {
     loom.runs.configureEach {
         programArgs("--graphicsBackend", "VULKAN")

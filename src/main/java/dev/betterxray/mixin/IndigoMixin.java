@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if fabric && >=26.1 {
+//? if fabric && >=26.1 && <26.4 {
 import dev.betterxray.compat.Mc;
 import dev.betterxray.render.XRayState;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
@@ -57,7 +57,7 @@ public abstract class IndigoMixin {
         }
     }
 }
-//?} else if fabric && >=1.21.11 {
+//?} else if fabric && >=1.21.11 && <26.1 {
 /*import dev.betterxray.render.XRayState;
 import net.fabricmc.fabric.api.util.TriState;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;
@@ -102,7 +102,7 @@ public abstract class IndigoMixin {
         }
     }
 }
-*///?} else if fabric {
+*///?} else if fabric && <1.21.11 {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;

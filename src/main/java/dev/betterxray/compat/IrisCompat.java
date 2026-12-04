@@ -1,20 +1,20 @@
 package dev.betterxray.compat;
 
 import dev.betterxray.XRayClient;
-//? if fabric && >=26.3 {
+//? if fabric && >=26.3 && <26.4 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.api.v0.IrisProgram;
 //?}
 
 /**
- * Shader support: the only class that calls Iris directly. Fabric 26.3+ compiles
+ * Shader support: the only class that calls Iris directly. Fabric 26.3 compiles
  * against Iris' API; every other target (and a game without Iris) gets the no-op branch. Iris maps
  * render pipelines by identity to shader-pack programs and keeps the pipeline's own state (depth,
  * blending) for the override, so Better X-Ray's pipeline copies only need to be made known.
  */
 public final class IrisCompat {
-    //? if fabric && >=26.3 {
+    //? if fabric && >=26.3 && <26.4 {
     private static final boolean PRESENT = Platform.isModLoaded("iris");
     /** API revision 4: assignPipeline (0.3), shadow programs and callbacks (0.4). */
     private static final int MIN_API_REVISION = 4;
@@ -93,7 +93,7 @@ public final class IrisCompat {
      * so faint quads can carry their opacity past {@code separateAo}. Only the config switch; the
      * shaders follow it after {@link #reloadShaders}.
      */
-    /** Iris is installed on a target with shader support (Fabric 26.3+). */
+    /** Iris is installed on a target with shader support (Fabric 26.3; 26.4 waits for an Iris build). */
     public static boolean available() { return PRESENT; }
 
     public static boolean opacityPatch() {

@@ -51,7 +51,7 @@ public final class UpdateCheckTest implements FabricClientGameTest {
             + (changelog == null ? "" : ", \"changelog\": \"" + changelog + "\"") + "}";
         return "{\"schema\": 1, \"mods\": {"
             + "\"1699797\": {\"fabric\": {\"26.3\": {\"latest\": \"9.9.9\", \"url\": \"https://example.com/other\"}}},"
-            + "\"1713176\": {\"fabric\": {\"1.20.1\": " + entry + ", \"1.21.1\": " + entry + ", \"1.21.11\": " + entry + ", \"26.2\": " + entry + ", \"26.3\": " + entry + "},"
+            + "\"1713176\": {\"fabric\": {\"1.20.1\": " + entry + ", \"1.21.1\": " + entry + ", \"1.21.11\": " + entry + ", \"26.2\": " + entry + ", \"26.3\": " + entry + ", \"26.4\": " + entry + "},"
             + " \"forge\": {\"1.19.2\": {\"latest\": \"2.0.0\", \"url\": \"" + PAGE + "\"}}}}}";
     }
 
@@ -65,6 +65,7 @@ public final class UpdateCheckTest implements FabricClientGameTest {
         expect(update, Status.UPDATE_AVAILABLE, "newer listed version");
         if (!update.latest().equals("2.0.0") || !update.url().equals(PAGE)) throw new AssertionError("Wrong entry used: " + update);
         expect(UpdateChecker.evaluate(placeholder, "1713176", "fabric", "26.2", "1.0.10"), Status.UPDATE_AVAILABLE, "26.2 entry");
+        expect(UpdateChecker.evaluate(placeholder, "1713176", "fabric", "26.3-rc.1", "1.0.10"), Status.UPDATE_AVAILABLE, "release candidate falls back to its release");
         expect(UpdateChecker.evaluate(placeholder, "1713176", "fabric", "26.3", "2.0.0"), Status.UP_TO_DATE, "same version");
         expect(UpdateChecker.evaluate(placeholder, "1713176", "fabric", "26.3", "2.0"), Status.UP_TO_DATE, "2.0 == 2.0.0");
         expect(UpdateChecker.evaluate(placeholder, "1713176", "fabric", "26.3", "2.1.0"), Status.INSTALLED_NEWER, "local build newer");

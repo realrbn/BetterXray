@@ -1,6 +1,6 @@
 package dev.betterxray.gui;
 
-import net.minecraft.util.Mth;
+import dev.betterxray.compat.Mc;
 import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -37,7 +37,7 @@ final class RangeSlider extends AbstractSliderButton {
 
     private static double position(int blocks, int finiteSteps) {
         if (blocks <= 0) return 1.0;
-        int step = Mth.clamp(Math.round(blocks / (float)XRayConfig.RANGE_STEP_BLOCKS), 1, finiteSteps);
+        int step = Mc.clamp(Math.round(blocks / (float)XRayConfig.RANGE_STEP_BLOCKS), 1, finiteSteps);
         return (step - 1.0) / finiteSteps;
     }
 
@@ -65,7 +65,7 @@ final class RangeSlider extends AbstractSliderButton {
         boolean arrow = key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT;
         if (handled && arrow && value != before) {
             int step = (int)Math.round(before * finiteSteps) + (key == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
-            value = net.minecraft.util.Mth.clamp(step, 0, finiteSteps) / (double)finiteSteps;
+            value = Mc.clamp(step, 0, finiteSteps) / (double)finiteSteps;
             applyValue();
             updateMessage();
         }

@@ -1,10 +1,14 @@
 package dev.betterxray.mixin;
 
-//? if neoforge && >=26.1 {
+//? if (neoforge && >=26.1) || (fabric && >=26.4) {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+//? if >=26.4 {
+/^import com.mojang.blaze3d.vertex.SectionBufferBuilder;
+^///?} else {
 import com.mojang.blaze3d.vertex.BufferBuilder;
+//?}
 import dev.betterxray.compat.Mc;
 import dev.betterxray.render.XRayState;
 import java.util.Map;
@@ -22,28 +26,48 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /^*
- * NeoForge meshes chunk sections with the vanilla ModelBlockRenderer (Fabric uses Indigo, see
- * IndigoMixin). Every block's quads pass through a wrapped output after tint and shading:
- * selected quads get full light and opaque colors, deselected quads go into the translucent layer
- * with the configured alpha (or are dropped at 0 %). AO and face culling of selected blocks are
- * handled in ModelBlockRendererMixin. NeoForge's four-argument compile overload only delegates here.
+ * NeoForge 26.x and Fabric 26.4 mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
+ * 26.4 uses Indigo, see IndigoMixin; Fabric API 26.4 ships no renderer API/Indigo yet). Every block's
+ * quads pass through a wrapped output after tint and shading: selected quads get full light and opaque
+ * colors, deselected quads go into the translucent layer with the configured alpha (or are dropped at
+ * 0 %). AO and face culling of selected blocks are handled in ModelBlockRendererMixin. NeoForge's
+ * four-argument compile overload only delegates to the five-argument one; vanilla has only the former.
  ^/
 @Mixin(SectionCompiler.class)
 public abstract class SectionCompilerMixin {
+    //? if neoforge {
+    private static final String COMPILE = "compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Ljava/util/List;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;";
+    //?} else
+    /^private static final String COMPILE = "compile";^/
+
+    //? if >=26.4 {
+    /^@Shadow protected abstract SectionBufferBuilder getOrBeginLayer(Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
+        SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
+    ^///?} else {
     @Shadow protected abstract BufferBuilder getOrBeginLayer(Map<ChunkSectionLayer, BufferBuilder> startedLayers,
         SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
+    //?}
 
-    @WrapOperation(method = "compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Ljava/util/List;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;",
+    @WrapOperation(method = COMPILE,
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V"))
     private void xray$tesselate(ModelBlockRenderer renderer, BlockQuadOutput output, float x, float y, float z,
             BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed,
-            Operation<Void> original, @Local Map<ChunkSectionLayer, BufferBuilder> startedLayers,
+            Operation<Void> original,
+            //? if >=26.4 {
+            /^@Local Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
+            ^///?} else {
+            @Local Map<ChunkSectionLayer, BufferBuilder> startedLayers,
+            //?}
             @Local(argsOnly = true) SectionBufferBuilderPack builders) {
         if (!XRayState.enabled()) {
             original.call(renderer, output, x, y, z, level, pos, state, model, seed);
         } else if (XRayState.selected(state)) {
             original.call(renderer, (BlockQuadOutput)(qx, qy, qz, quad, instance) -> {
+                //? if >=26.4 {
+                /^instance.setColor(instance.getColor() | 0xff000000);
+                ^///?} else {
                 for (int i = 0; i < 4; i++) instance.setColor(i, instance.getColor(i) | 0xff000000);
+                //?}
                 instance.setLightCoords(Mc.FULL_BRIGHT);
                 output.put(qx, qy, qz, quad, instance);
             }, x, y, z, level, pos, state, model, seed);
@@ -53,14 +77,26 @@ public abstract class SectionCompilerMixin {
                 if (XRayState.caveFace(level, pos, quad.direction())) {
                     // Cave-Find: walls of underground air keep their layer, opaque and fully lit
                     // (the AO shade in the vertex colors stays).
+                    //? if >=26.4 {
+                    /^instance.setColor(instance.getColor() | 0xff000000);
+                    ^///?} else {
                     for (int i = 0; i < 4; i++) instance.setColor(i, instance.getColor(i) | 0xff000000);
+                    //?}
                     instance.setLightCoords(Mc.FULL_BRIGHT);
                     output.put(qx, qy, qz, quad, instance);
                     return;
                 }
                 if (hide) return;
+                //? if >=26.4 {
+                /^instance.setColor(XRayState.terrainAlpha(instance.getColor()));
+                ^///?} else {
                 for (int i = 0; i < 4; i++) instance.setColor(i, XRayState.terrainAlpha(instance.getColor(i)));
+                //?}
+                //? if >=26.4 {
+                /^getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).addQuad(qx, qy, qz, quad, instance);
+                ^///?} else {
                 getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).putBlockBakedQuad(qx, qy, qz, quad, instance);
+                //?}
             };
             original.call(renderer, faint, x, y, z, level, pos, state, model, seed);
         }

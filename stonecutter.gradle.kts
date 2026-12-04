@@ -1,6 +1,6 @@
 plugins {
     id("dev.kikugie.stonecutter")
-    id("net.fabricmc.fabric-loom") version "1.18.2" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     id("net.neoforged.moddev") version "2.0.148" apply false
     id("net.neoforged.moddev.legacyforge") version "2.0.148" apply false
     id("net.minecraftforge.gradle") version "7.0.40" apply false
@@ -66,6 +66,31 @@ stonecutter parameters {
     replacements.regex(eval(v, ">=26.1")) {
         replace("\\bvoid renderWidget\\((GuiGraphics\\w*) g\\b", "void extractWidgetRenderState(GuiGraphicsExtractor g")
         reverse("\\bvoid extractWidgetRenderState\\((GuiGraphics\\w*) g\\b", "void renderWidget(GuiGraphics g")
+    }
+    // 26.4 dropped the mouse position and partial tick from the GUI render methods; they come from
+    // the GuiGraphicsExtractor now. The overrides keep their locals, so the bodies stay shared.
+    val guiLocals = "int mx = g.mouseX(), my = g.mouseY(); float delta = g.partialTicks();"
+    replacements.regex(eval(v, ">=26.4")) {
+        replace("\\bvoid extractRenderState\\(GuiGraphicsExtractor g, int mx, int my, float delta\\) \\{",
+            "void extractRenderState(GuiGraphicsExtractor g) { $guiLocals")
+        reverse("\\bvoid extractRenderState\\(GuiGraphicsExtractor g\\) \\{ \\Q$guiLocals\\E",
+            "void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {")
+    }
+    replacements.regex(eval(v, ">=26.4")) {
+        replace("\\bvoid extractWidgetRenderState\\(GuiGraphicsExtractor g, int mx, int my, float delta\\) \\{",
+            "void extractWidgetRenderState(GuiGraphicsExtractor g) { $guiLocals")
+        reverse("\\bvoid extractWidgetRenderState\\(GuiGraphicsExtractor g\\) \\{ \\Q$guiLocals\\E",
+            "void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {")
+    }
+    replacements.regex(eval(v, ">=26.4")) {
+        replace("\\bvoid extractContent\\(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta\\) \\{",
+            "void extractContent(GuiGraphicsExtractor g, boolean hovered) { $guiLocals")
+        reverse("\\bvoid extractContent\\(GuiGraphicsExtractor g, boolean hovered\\) \\{ \\Q$guiLocals\\E",
+            "void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {")
+    }
+    replacements.regex(eval(v, ">=26.4")) {
+        replace("\\bsuper\\.extractRenderState\\(g, mx, my, delta\\)", "super.extractRenderState(g)")
+        reverse("\\bsuper\\.extractRenderState\\(g\\)", "super.extractRenderState(g, mx, my, delta)")
     }
     // 26.1 moved the level/camera render states into renderer.state.level.
     replacements.regex(eval(v, ">=26.1")) {

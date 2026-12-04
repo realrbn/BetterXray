@@ -9,7 +9,9 @@ import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-//? if >=26.3 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else if >=26.3 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //?} else if >=1.21.11 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -20,7 +22,11 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 public abstract class GlassSliderMixin {
     @Shadow protected double value;
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*private static final String RENDER = "extractWidgetRenderState";
+    private static final String BLIT = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite("
+        + "Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V";
+    *///?} else if >=26.3 {
     private static final String RENDER = "extractWidgetRenderState";
     private static final String BLIT = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite("
         + "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIII)V";
@@ -52,15 +58,25 @@ public abstract class GlassSliderMixin {
 
     //? if >=1.21.11 {
     @WrapOperation(method = RENDER, at = @At(value = "INVOKE", target = BLIT, ordinal = 0))
-    private void betterxray$glassTrack(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier sprite,
-                                       int x, int y, int w, int h, int color, Operation<Void> original) {
+    private void betterxray$glassTrack(GuiGraphicsExtractor g,
+                                       //? if >=26.4 {
+                                       /*GuiPipeline pipeline,
+                                       *///?} else {
+                                       RenderPipeline pipeline,
+                                       //?}
+                                       Identifier sprite, int x, int y, int w, int h, int color, Operation<Void> original) {
         if (GlassTheme.active()) betterxray$track(g, x, y, w, h);
         else original.call(g, pipeline, sprite, x, y, w, h, color);
     }
 
     @WrapOperation(method = RENDER, at = @At(value = "INVOKE", target = BLIT, ordinal = 1))
-    private void betterxray$glassHandle(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier sprite,
-                                        int x, int y, int w, int h, int color, Operation<Void> original) {
+    private void betterxray$glassHandle(GuiGraphicsExtractor g,
+                                        //? if >=26.4 {
+                                        /*GuiPipeline pipeline,
+                                        *///?} else {
+                                        RenderPipeline pipeline,
+                                        //?}
+                                        Identifier sprite, int x, int y, int w, int h, int color, Operation<Void> original) {
         if (GlassTheme.active()) betterxray$handle(g, x, y, w, h);
         else original.call(g, pipeline, sprite, x, y, w, h, color);
     }

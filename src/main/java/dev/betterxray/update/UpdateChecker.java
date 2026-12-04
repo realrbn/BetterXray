@@ -179,7 +179,10 @@ public final class UpdateChecker {
         List<String> keys = new ArrayList<>();
         if (minecraft == null) return keys;
         keys.add(minecraft);
-        String[] parts = minecraft.split("\\.");
+        // Pre-releases and release candidates (26.4-rc.1) fall back to their release (26.4).
+        String release = minecraft.split("[-+]", 2)[0];
+        if (!release.equals(minecraft) && !release.isEmpty()) keys.add(release);
+        String[] parts = release.split("\\.");
         if (parts.length > 2) keys.add(parts[0] + "." + parts[1]);
         return keys;
     }

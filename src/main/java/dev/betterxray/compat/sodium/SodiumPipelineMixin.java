@@ -3,7 +3,7 @@ package dev.betterxray.compat.sodium;
 // Sodium 0.9 (26.x) only: 0.8 uses the vanilla VisGraph and has no alpha cutout on its translucent pass.
 //? if >=26.1 {
 import com.llamalad7.mixinextras.sugar.Local;
-//? if >=26.3 {
+//? if >=26.3 && <26.4 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //?} else {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;

@@ -1,7 +1,7 @@
 package dev.betterxray.compat.iris;
 
 // Iris 1.11 (Fabric 26.3+) only: shader-pack uniforms for Fullbright and underwater X-Ray.
-//? if fabric && >=26.3 {
+//? if fabric && >=26.3 && <26.4 {
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.XRayState;
 import net.irisshaders.iris.uniforms.CommonUniforms;

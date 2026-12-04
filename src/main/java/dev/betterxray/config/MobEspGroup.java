@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * ESP categories shown in the picker. Players and every vanilla mob of 26.2/26.3 have an explicit entry;
+ * ESP categories shown in the picker. Players and every vanilla mob of 26.2 to 26.4 have an explicit entry;
  * mobs from other mods fall back to their spawn category (see {@link #fallback(String)}). Every
  * entity that is not a mob (armor stands, minecarts, boats, items, item frames, projectiles, …)
  * belongs to {@link #OBJECTS}.
@@ -24,7 +24,7 @@ public enum MobEspGroup {
     VILLAGERS(0xffaaaaaa,
         "villager", "wandering_trader", "iron_golem", "snow_golem", "copper_golem"),
     OVERWORLD_ENEMIES(0xffff5555,
-        "bogged", "breeze", "camel_husk", "cave_spider", "creaking", "creeper", "drowned", "elder_guardian",
+        "bogged", "breeze", "camel_husk", "cave_spider", "creaking", "creeper", "drowned", "elder_guardian", "frostbite",
         "giant", "guardian", "husk", "parched", "phantom", "silverfish", "skeleton", "slime", "spider", "stray",
         "warden", "zombie", "zombie_horse", "zombie_nautilus", "zombie_villager"),
     ILLAGERS(0xff00ffff,

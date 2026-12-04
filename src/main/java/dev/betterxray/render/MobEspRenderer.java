@@ -5,7 +5,7 @@ import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.util.Mth;
+import dev.betterxray.compat.Mc;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -264,7 +264,7 @@ public final class MobEspRenderer {
         var font = Minecraft.getInstance().font;
         float y = 0;
         if (label.showBar()) {
-            float half = 16, fraction = label.maxHealth() <= 0 ? 0 : Mth.clamp(label.health() / label.maxHealth(), 0f, 1f);
+            float half = 16, fraction = label.maxHealth() <= 0 ? 0 : Mc.clamp(label.health() / label.maxHealth(), 0f, 1f);
             // Translucent quads are depth-sorted, so the frame, filled and empty parts never overlap.
             int frame = 0xc0000000;
             float split = -half + 2 * half * fraction;
@@ -405,7 +405,7 @@ public final class MobEspRenderer {
         float numbersY = -1, nameY = -1;
         String numbers = label.showNumbers() ? healthText(label.health(), label.maxHealth(), label.absorption()) : null;
         if (label.showBar()) {
-            float half = 16, fraction = label.maxHealth() <= 0 ? 0 : Mth.clamp(label.health() / label.maxHealth(), 0f, 1f);
+            float half = 16, fraction = label.maxHealth() <= 0 ? 0 : Mc.clamp(label.health() / label.maxHealth(), 0f, 1f);
             int frame = 0xc0000000;
             float split = -half + 2 * half * fraction;
             LineBuffers.quad(quads, matrix, -half - 1, y, half + 1, y + 1, frame);

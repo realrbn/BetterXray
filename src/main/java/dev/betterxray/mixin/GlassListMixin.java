@@ -57,8 +57,13 @@ public abstract class GlassListMixin {
 
     //? if >=1.21.11 {
     @Inject(method = ITEM, at = @At("HEAD"))
+    //? if >=26.4 {
+    /*private void betterxray$rowHover(GuiGraphicsExtractor g, @Coerce LayoutElement entry, CallbackInfo ci) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
+    *///?} else {
     private void betterxray$rowHover(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta,
                                      @Coerce LayoutElement entry, CallbackInfo ci) {
+    //?}
         if (GlassTheme.active() && entry.getRectangle().containsPoint(mouseX, mouseY))
             GlassTheme.rowHover(g, entry.getX(), entry.getY(), entry.getX() + entry.getWidth(), entry.getY() + entry.getHeight());
     }

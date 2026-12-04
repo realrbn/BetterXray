@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if >=26.3 {
+//? if >=26.3 && <26.4 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.betterxray.render.XRayPipelines;
 import net.minecraft.client.renderer.RenderPipelines;

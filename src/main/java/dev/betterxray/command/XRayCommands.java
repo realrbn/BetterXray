@@ -25,7 +25,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -436,7 +435,7 @@ public final class XRayCommands {
     /** Ranges move in slider steps of {@link XRayConfig#RANGE_STEP_BLOCKS}. */
     private static int roundRange(int blocks) {
         int step = XRayConfig.RANGE_STEP_BLOCKS;
-        return Mth.clamp(Math.round(blocks / (float)step) * step, step, XRayConfig.MAX_RANGE_BLOCKS);
+        return Mc.clamp(Math.round(blocks / (float)step) * step, step, XRayConfig.MAX_RANGE_BLOCKS);
     }
 
     private static Component blocks(int blocks) { return Component.translatable("command.betterxray.blocks", blocks); }

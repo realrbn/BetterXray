@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 //? if >=1.20.2 {
 import net.minecraft.resources.Identifier;
 //?}
-//? if >=26.3 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else if >=26.3 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //?} else if >=1.21.11 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -21,7 +23,10 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 public abstract class GlassEditBoxMixin {
     private boolean betterxray$focused() { return ((EditBox)(Object)this).isFocused(); }
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*@WrapOperation(method = "extractWidgetRenderState", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    *///?} else if >=26.3 {
     @WrapOperation(method = "extractWidgetRenderState", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
     //?} else if >=26.1 {
@@ -32,8 +37,13 @@ public abstract class GlassEditBoxMixin {
         target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
     *///?}
     //? if >=1.21.11 {
-    private void betterxray$glassField(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier sprite,
-                                       int x, int y, int w, int h, Operation<Void> original) {
+    private void betterxray$glassField(GuiGraphicsExtractor g,
+                                       //? if >=26.4 {
+                                       /*GuiPipeline pipeline,
+                                       *///?} else {
+                                       RenderPipeline pipeline,
+                                       //?}
+                                       Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
         if (GlassTheme.active()) GlassTheme.field(g, x, y, x + w, y + h, betterxray$focused());
         else original.call(g, pipeline, sprite, x, y, w, h);
     }

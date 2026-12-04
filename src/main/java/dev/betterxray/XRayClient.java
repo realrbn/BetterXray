@@ -117,7 +117,9 @@ public final class XRayClient {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> RendererCompatibility.initialize());
         ClientTickEvents.END_CLIENT_TICK.register(XRayClient::tick);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> XRayCommands.register(dispatcher));
-        //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*HudElementRegistry.addLast(Mc.id("betterxray", "debug_hud"), g -> DebugHud.draw(g));
+        *///?} else if >=1.21.6 {
         HudElementRegistry.addLast(Mc.id("betterxray", "debug_hud"), (g, delta) -> DebugHud.draw(g));
         //?} else {
         /*HudRenderCallback.EVENT.register((g, delta) -> DebugHud.draw(g));

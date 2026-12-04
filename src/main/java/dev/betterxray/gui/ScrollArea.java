@@ -8,7 +8,7 @@ import net.minecraft.client.gui.components.events.AbstractContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.util.Mth;
+import dev.betterxray.compat.Mc;
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +55,7 @@ public final class ScrollArea extends AbstractContainerEventHandler implements R
     }
 
     void setScrollAmount(double amount) {
-        scroll = Mth.clamp(amount, 0, maxScroll());
+        scroll = Mc.clamp(amount, 0, maxScroll());
         content.setPosition(x, y - (int)scroll);
     }
 
@@ -111,7 +111,7 @@ public final class ScrollArea extends AbstractContainerEventHandler implements R
     }
 
     private int thumbHeight() {
-        return Mth.clamp(height * height / Math.max(1, content.getHeight()), 8, height);
+        return Mc.clamp(height * height / Math.max(1, content.getHeight()), 8, height);
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {

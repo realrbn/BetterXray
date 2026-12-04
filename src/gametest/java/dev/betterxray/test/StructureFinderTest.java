@@ -175,7 +175,11 @@ public final class StructureFinderTest implements FabricClientGameTest {
         var holder = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).get(Identifier.parse("minecraft:igloo")).orElseThrow();
         var generator = level.getChunkSource().getGenerator();
         var random = level.getChunkSource().randomState();
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*StructureStart start = holder.value().generate(holder, level.dimension(), level.registryAccess(), generator,
+            generator.getBiomeSource(), random.createClimateSampler(SamplerContext.EMPTY_UNCACHED), random,
+            level.getStructureTemplateManager(), level.getSeed(), origin, level, biome -> true);
+        *///?} else if >=26.3 {
         StructureStart start = holder.value().generate(holder, level.dimension(), level.registryAccess(), generator,
             generator.getBiomeSource(), random.createClimateSampler(SamplerContext.EMPTY_UNCACHED), random,
             level.getStructureTemplateManager(), level.getSeed(), origin, 0, level, biome -> true);
@@ -184,7 +188,8 @@ public final class StructureFinderTest implements FabricClientGameTest {
             generator.getBiomeSource(), random, level.getStructureManager(), level.getSeed(), origin, 0, level,
             biome -> true);
         *///?}
-        if (!start.isValid()) throw new AssertionError("Igloo did not generate");
+        // 26.4 returns null instead of an invalid start (isValid() was a non-empty piece list).
+        if (start == null || start.getPieces().isEmpty()) throw new AssertionError("Igloo did not generate");
         level.getChunk(x(origin), z(origin)).setStartForStructure(holder.value(), start);
         BoundingBox b = start.getBoundingBox();
         ChunkPos.rangeClosed(new ChunkPos(b.minX() >> 4, b.minZ() >> 4), new ChunkPos(b.maxX() >> 4, b.maxZ() >> 4)).forEach(c -> {

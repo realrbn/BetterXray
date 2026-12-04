@@ -9,6 +9,10 @@ import com.mojang.renderpearl.api.pipeline.*;
 /*import com.mojang.blaze3d.pipeline.*;
 import com.mojang.blaze3d.platform.PolygonMode;
 *///?}
+// 26.4 moved RenderPipeline (and VertexFormat) back to blaze3d; the states stay in renderpearl.
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -25,10 +29,15 @@ public final class XRayPipelines {
     private static final Map<RenderType, RenderType> MODEL_COPIES = new IdentityHashMap<>();
     public static RenderType faintModel(RenderType source) {
         return MODEL_COPIES.computeIfAbsent(source, type -> {
-            RenderPipeline pipeline = copy(type.pipeline(), true, false, false);
-            if (pipeline != type.pipeline()) IrisCompat.assignFaintModel(pipeline);
-            return RenderType.create("betterxray_faint_model",
-                ((RenderSetupCopy)(Object)((RenderTypeAccessor)type).xray$setup()).xray$copy(pipeline));
+            RenderSetupCopy setup = (RenderSetupCopy)(Object)((RenderTypeAccessor)type).xray$setup();
+            //? if >=26.4 {
+            /*RenderPipeline original = setup.xray$pipeline();
+            *///?} else {
+            RenderPipeline original = type.pipeline();
+            //?}
+            RenderPipeline pipeline = copy(original, true, false, false);
+            if (pipeline != original) IrisCompat.assignFaintModel(pipeline);
+            return RenderType.create("betterxray_faint_model", setup.xray$copy(pipeline));
         });
     }
     public static RenderPipeline translucent(RenderPipeline original) {
@@ -40,7 +49,8 @@ public final class XRayPipelines {
     }
     /**
      * Vanilla's order-independent transparency draws translucent terrain with its own stage
-     * pipelines instead of the layer's (ChunkSectionsToRender.renderOit). In the Wireframe mode
+     * pipelines instead of the layer's (26.3: ChunkSectionsToRender.renderOit; 26.4: the layer
+     * pipeline with an OIT stage, see ChunkLayerMixin). In the Wireframe mode
      * they get the line polygon mode and keep their depth state and alpha cutout.
      */
     public static RenderPipeline oitTerrain(RenderPipeline original) {
@@ -64,14 +74,22 @@ public final class XRayPipelines {
         var defines = new ShaderDefines(Map.copyOf(values), originalDefines.flags());
         if (model) {
             for (int i = 0; i < colors.length; i++) if (colors[i] != null)
+                //? if >=26.4 {
+                /*colors[i] = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), colors[i].writeMask());
+                *///?} else {
                 colors[i] = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), colors[i].format(), colors[i].writeMask());
+                //?}
         }
         //? if >=26.3 {
         var snippet = new RenderPipeline.Snippet(source.getShaders(),
             Optional.of(defines), Optional.of(source.getBindGroupLayouts()), colors, colors.length,
             Optional.of(new DepthStencilState(depth.depthTest(), keepState && depth.writeDepth(), depth.depthBiasScaleFactor(), depth.depthBiasConstant())),
             Optional.of(polygonMode), Optional.of(source.isCull()),
+            //? if >=26.4 {
+            /*source.getVertexFormatBindings().toArray(com.mojang.blaze3d.vertex.VertexFormat[]::new),
+            *///?} else {
             source.getVertexFormatBindings().toArray(com.mojang.renderpearl.api.vertex.VertexFormat[]::new),
+            //?}
             Optional.of(source.getPrimitiveTopology()), source.pushConstantSize());
         //?} else {
         /*var snippet = new RenderPipeline.Snippet(Optional.of(source.getVertexShader()),

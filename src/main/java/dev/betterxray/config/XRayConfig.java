@@ -1,6 +1,6 @@
 package dev.betterxray.config;
 
-import net.minecraft.util.Mth;
+import dev.betterxray.compat.Mc;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -255,7 +255,7 @@ public final class XRayConfig {
     /** Effective highlight range in blocks: the configured value, capped at the render distance. */
     public int getHighlightRangeBlocks(int renderDistance) {
         int maximum = Math.max(1, renderDistance) * 16;
-        return highlightRangeBlocks == 0 ? maximum : Mth.clamp(highlightRangeBlocks, 1, maximum);
+        return highlightRangeBlocks == 0 ? maximum : Mc.clamp(highlightRangeBlocks, 1, maximum);
     }
 
     /** True when the configured highlight range is smaller than the render distance. */
@@ -329,9 +329,9 @@ public final class XRayConfig {
         highlightRangeBlocks = sanitizeRange(highlightRangeBlocks);
         mobEspRangeBlocks = sanitizeRange(mobEspRangeBlocks);
         if (!Float.isFinite(terrainOpacity)) terrainOpacity = 0.15f;
-        terrainOpacity = Mth.clamp(terrainOpacity, 0.0f, 0.80f);
+        terrainOpacity = Mc.clamp(terrainOpacity, 0.0f, 0.80f);
         if (!Float.isFinite(wireframeOpacity)) wireframeOpacity = 1.0f;
-        wireframeOpacity = Mth.clamp(wireframeOpacity, 0.10f, 1.0f);
+        wireframeOpacity = Mc.clamp(wireframeOpacity, 0.10f, 1.0f);
         if (activePreset < 0 || activePreset >= PRESET_COUNT) activePreset = 0;
 
         List<XRayPreset> repaired = new ArrayList<>(PRESET_COUNT);
@@ -347,7 +347,7 @@ public final class XRayConfig {
 
     /** Zero (render distance / unlimited) or a range between one step and the maximum. */
     private static int sanitizeRange(int blocks) {
-        return blocks <= 0 ? 0 : Mth.clamp(blocks, RANGE_STEP_BLOCKS, MAX_RANGE_BLOCKS);
+        return blocks <= 0 ? 0 : Mc.clamp(blocks, RANGE_STEP_BLOCKS, MAX_RANGE_BLOCKS);
     }
 
     public enum EspStyle { OUTLINE, BOX }

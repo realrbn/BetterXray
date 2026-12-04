@@ -39,7 +39,8 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         if (!Platform.isClient()) return List.of();
         if (mixinPackage.endsWith(".iris")) {
             // Experimental shader opacity patch: Iris internals, optional config.
-            //? if fabric && >=26.3 {
+            // No Iris build for 26.4 yet: shader packs keep the effect off there.
+            //? if fabric && >=26.3 && <26.4 {
             if (Platform.isModLoaded("iris")) return List.of("IrisPatcherMixin", "IrisVertexMixin", "IrisUniformsMixin");
             //?}
             return List.of();
@@ -65,8 +66,8 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             *///?}
         }
         var mixins = new ArrayList<>(renderMixins());
-        // Wireframe mode under vanilla's improved transparency (OIT stage pipelines).
-        //? if >=26.3
+        // Wireframe mode under vanilla's improved transparency (OIT stage pipelines; 26.4: ChunkLayerMixin).
+        //? if >=26.3 && <26.4
         mixins.add("OitWireframeMixin");
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
@@ -79,8 +80,9 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static List<String> renderMixins() {
-        //? if neoforge && >=26.1 {
-        /*// NeoForge meshes with the vanilla block renderer (SectionCompilerMixin) instead of Indigo.
+        //? if (neoforge && >=26.1) || (fabric && >=26.4) {
+        /*// NeoForge and Fabric 26.4 (no Indigo in Fabric API yet) mesh with the vanilla block renderer
+        // (SectionCompilerMixin) instead of Indigo.
         return List.of("SectionCompilerMixin", "ModelBlockRendererMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
             "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",
             "BlockEntityDispatcherMixin", "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin",

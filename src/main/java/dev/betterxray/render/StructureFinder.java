@@ -313,7 +313,8 @@ public final class StructureFinder {
                     if (!seen.computeIfAbsent(references.getKey(), k -> new LongOpenHashSet()).add(origin)) continue;
                     ChunkAccess start = startChunk(chunks.chunkMap, origin);
                     StructureStart structure = start == null ? null : start.getStartForStructure(references.getKey());
-                    if (structure == null || !structure.isValid()) continue;
+                    // isValid() (removed in 26.4) was a non-empty piece list.
+                    if (structure == null || structure.getPieces().isEmpty()) continue;
                     BoundingBox box = bounds(level, structure);
                     AABB bounds = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1);
                     result.add(new Found(group, bounds, bounds.getCenter()));
@@ -355,7 +356,7 @@ public final class StructureFinder {
                 // shift fits both.
                 BlockPos center = box.getCenter();
                 var chunks = level.getChunkSource();
-                int ground = chunks.getGenerator().getBaseHeight(center.getX(), center.getZ(),
+                int ground = chunks.getGenerator().getFirstFreeHeight(center.getX(), center.getZ(),
                     Heightmap.Types.WORLD_SURFACE_WG, level, chunks.randomState());
                 box = box.moved(0, igloo.templatePosition().getY() + ground - IglooPieces.GENERATION_HEIGHT - 1 - box.minY(), 0);
             }
