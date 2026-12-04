@@ -160,6 +160,11 @@ final class GuiChecks {
             check(c.mobEspGroups.size() == dev.betterxray.config.MobEspGroup.values().length
                 && c.mobEspGroups.values().stream().noneMatch(g -> g.enabled) && c.mobEsp.isEmpty()
                 && c.mobEspEnabled && c.updateCheckEnabled && !c.highlightEnabled && c.highlightRangeBlocks == 0, "1.0.1 file gets 1.1.0 defaults");
+            check(!c.debug && Files.readString(file).contains("\"debug\": false") && Files.readString(file).contains("\"Ores\""),
+                "Config without debug entry gets debug=false written, rest kept");
+            Files.writeString(file, Files.readString(file).replace("\"debug\": false", "\"debug\": true"));
+            XRayConfigManager.load();
+            check(XRayConfigManager.get().debug, "debug=true is read from the config");
 
             Files.writeString(file, """
                 {"terrainOpacity":0.95,"highlightRangeChunks":4,"highlightBlocks":["minecraft:diamond_ore"],

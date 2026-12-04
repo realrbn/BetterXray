@@ -183,6 +183,22 @@ public final class TagsCommandsTest implements FabricClientGameTest {
                 throw new AssertionError("No block suggestion: " + suggestions.getList());
             suggestions = dispatcher.getCompletionSuggestions(dispatcher.parse("betterxray remove ", new Object())).join();
             if (suggestions.getList().stream().noneMatch(s -> s.getText().equals(DIAMONDS))) throw new AssertionError("No remove suggestion");
+
+            // Debug commands exist only with "debug": true in the config.
+            config.debug = false;
+            // The loaders build the suggestion tree from the nodes the source can use (restricted usage).
+            var rootNode = dispatcher.getRoot().getChild("betterxray");
+            if (java.util.Arrays.stream(dispatcher.getAllUsage(rootNode, new Object(), true)).anyMatch(u -> u.startsWith("debug")))
+                throw new AssertionError("debug offered while disabled");
+            try {
+                dispatcher.execute("betterxray debug", new Object());
+                throw new AssertionError("/betterxray debug ran while disabled");
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {}
+            config.debug = true;
+            if (java.util.Arrays.stream(dispatcher.getAllUsage(rootNode, new Object(), true)).noneMatch(u -> u.startsWith("debug")))
+                throw new AssertionError("debug not offered while enabled");
+            run(dispatcher, "betterxray debug");
+            config.debug = false;
         });
     }
 

@@ -19,7 +19,8 @@ import java.util.Set;
  * {@link #sections()} every scanned section on its own, and {@link #hud()} shows live counters of
  * every feature in an overlay ({@link DebugHud}).
  *
- * <p>Switched with {@code /betterxray debug on|off|bounds|sections|hud}, or at startup with
+ * <p>Switched with {@code /betterxray debug on|off|bounds|sections|hud} (only with {@code "debug": true}
+ * in the config, see {@link dev.betterxray.config.XRayConfig#debug}), or at startup with
  * {@code -Dbetterxray.debug=true}.
  */
 public final class DebugMode {

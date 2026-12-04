@@ -38,6 +38,11 @@ public final class XRayConfig {
     public boolean shaderOpacityPatch = false;
     /** Checks once per session, in the first singleplayer world, whether a newer version is listed. */
     public boolean updateCheckEnabled = true;
+    /**
+     * Unlocks the developer commands {@code /betterxray debug ...}. Off: they are neither
+     * suggested nor run. Only set in the file; configs without the entry get {@code false}.
+     */
+    public boolean debug = false;
     public boolean highlightEnabled = false;
     public boolean tracersEnabled = false;
     /**

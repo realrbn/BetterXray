@@ -282,7 +282,12 @@ to download dependencies.
 A developer debug mode checks internal invariants of Highlight and the Structure Finder, for
 example that no section outside the highlight range (plus its scan margin) is scanned, kept or
 drawn. Each broken invariant is reported once to the log and the chat. It is off by default and
-switched on with `-Dbetterxray.debug=true` or in game:
+switched on with `-Dbetterxray.debug=true` or in game.
+
+The `/bxray debug` commands exist only when `config/betterxray.json` contains `"debug": true`
+(edit the file while the game is closed). With `false`, the default, they are neither suggested
+nor run. A config without the entry gets `"debug": false` added on the next start; all other
+settings stay as they are.
 
 | Command | Effect |
 |---------|--------|

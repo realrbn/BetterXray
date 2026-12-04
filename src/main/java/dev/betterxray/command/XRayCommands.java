@@ -151,8 +151,9 @@ public final class XRayCommands {
                 .suggests((c, builder) -> suggestTags(builder))
                 .executes(c -> showTag(StringArgumentType.getString(c, "tag")))));
 
-            // Developer debug mode; not listed in the help.
-            root.then(literal("debug").executes(c -> debugStatus())
+            // Developer debug mode; not listed in the help. Only with "debug": true in the config:
+            // otherwise the node is neither suggested nor parsed (checked on every use).
+            root.then(literal("debug").requires(source -> XRayConfigManager.get().debug).executes(c -> debugStatus())
                 .then(literal("on").executes(c -> setDebug(true)))
                 .then(literal("off").executes(c -> setDebug(false)))
                 .then(literal("bounds").executes(c -> setDebugBounds(!DebugMode.bounds()))
