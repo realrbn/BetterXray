@@ -21,10 +21,12 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class XRayPipelines {
     private static final Map<RenderPipeline, RenderPipeline> COPIES = new IdentityHashMap<>();
     private static final Map<RenderPipeline, RenderPipeline> WIREFRAME_COPIES = new IdentityHashMap<>();
+    private static final Map<RenderPipeline, RenderPipeline> OIT_COPIES = new IdentityHashMap<>();
     private static final Map<RenderPipeline, RenderPipeline> OIT_WIREFRAME_COPIES = new IdentityHashMap<>();
     private static final Map<RenderType, RenderType> MODEL_COPIES = new IdentityHashMap<>();
     public static RenderType faintModel(RenderType source) {
@@ -51,9 +53,14 @@ public final class XRayPipelines {
      * Vanilla's order-independent transparency draws translucent terrain with its own stage
      * pipelines instead of the layer's (26.3: ChunkSectionsToRender.renderOit; 26.4: the layer
      * pipeline with an OIT stage, see ChunkLayerMixin). In the Wireframe mode
-     * they get the line polygon mode and keep their depth state and alpha cutout.
+     * they get the line polygon mode and keep their depth state and alpha cutout. On 26.4 they are
+     * also copied outside the Wireframe mode, for the vertex alpha of faint terrain (TerrainShaderPatch).
      */
     public static RenderPipeline oitTerrain(RenderPipeline original) {
+        //? if fabric && >=26.4 {
+        /*if (!XRayState.enabled()) return original;
+        if (!XRayState.wireframe()) return OIT_COPIES.computeIfAbsent(original, source -> copy(source, false, false, true));
+        *///?}
         if (!XRayState.wireframe()) return original;
         return OIT_WIREFRAME_COPIES.computeIfAbsent(original, source -> copy(source, false, true, true));
     }
@@ -71,7 +78,16 @@ public final class XRayPipelines {
         var originalDefines = source.getShaderDefines();
         var values = new HashMap<>(originalDefines.values());
         if (!keepState && values.containsKey("ALPHA_CUTOUT")) values.put("ALPHA_CUTOUT", "0.001");
-        var defines = new ShaderDefines(Map.copyOf(values), originalDefines.flags());
+        var flags = originalDefines.flags();
+        //? if fabric && >=26.4 {
+        /*// Terrain copies read the faint quads' alpha (vertex data without alpha since 26.4, TerrainShaderPatch).
+        if (!model) {
+            var withAlpha = new java.util.HashSet<>(flags);
+            withAlpha.add(TerrainShaderPatch.FLAG);
+            flags = Set.copyOf(withAlpha);
+        }
+        *///?}
+        var defines = new ShaderDefines(Map.copyOf(values), flags);
         if (model) {
             for (int i = 0; i < colors.length; i++) if (colors[i] != null)
                 //? if >=26.4 {

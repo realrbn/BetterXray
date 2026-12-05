@@ -82,7 +82,14 @@ public final class XRayState {
     }
     /** Opacity 0%: unselected terrain is not emitted at all instead of drawn fully transparent. */
     public static float opacity() { return current.opacity(); }
-    public static boolean hideTerrain() { return enabled() && (faintUnsupported || (current.opacity() <= 0f && !wireframe())); }
+    public static boolean hideTerrain() { return enabled() && (noFaintTerrain() || (current.opacity() <= 0f && !wireframe())); }
+    /** Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4, an unpatched terrain shader (TerrainShaderPatch). */
+    private static boolean noFaintTerrain() {
+        //? if fabric && >=26.4 {
+        /*return faintUnsupported || !TerrainShaderPatch.applied();
+        *///?} else
+        return faintUnsupported;
+    }
     /**
      * Faint block-entity models are not drawn: they follow the terrain opacity in the Wireframe
      * mode too, where the terrain itself is always meshed.
@@ -93,7 +100,7 @@ public final class XRayState {
      * terrain pipeline with a line polygon mode, XRayPipelines) with their own opacity. Off while
      * the device has no line polygon mode or the shader pack cannot draw faint terrain.
      */
-    public static boolean wireframe() { return enabled() && current.wireframe() && !wireframeUnavailable && !faintUnsupported; }
+    public static boolean wireframe() { return enabled() && current.wireframe() && !wireframeUnavailable && !noFaintTerrain(); }
     /** The device cannot draw polygons as lines (RendererCompatibility). */
     public static void setWireframeUnavailable(boolean value) { wireframeUnavailable = value; }
     public static boolean wireframeUnavailable() { return wireframeUnavailable; }

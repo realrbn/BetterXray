@@ -67,6 +67,19 @@ public final class WireframeTest implements FabricClientGameTest {
             });
             expect(TestCompat.screenshot(context, "wireframe-02-lines"), .01, .6, "wireframe lines");
 
+            // Line opacity 10 %: the same lines, faint (26.4: vertex alpha through TerrainShaderPatch).
+            context.runOnClient(client -> {
+                XRayConfigManager.get().wireframeOpacity = .10f;
+                XRayRenderController.apply();
+            });
+            rebuild(context, world);
+            TestCompat.screenshot(context, "wireframe-02b-lines-10-percent");
+            context.runOnClient(client -> {
+                XRayConfigManager.get().wireframeOpacity = 1f;
+                XRayRenderController.apply();
+            });
+            rebuild(context, world);
+
             // Terrain opacity 0 %: faint terrain would not be meshed, the lines still are.
             set(context, world, true, 0f);
             context.runOnClient(client -> {

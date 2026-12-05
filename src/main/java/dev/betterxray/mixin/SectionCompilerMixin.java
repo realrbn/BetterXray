@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 //? if >=26.4 {
 /^import com.mojang.blaze3d.vertex.SectionBufferBuilder;
+import dev.betterxray.render.FaintQuadBuffer;
 ^///?} else {
 import com.mojang.blaze3d.vertex.BufferBuilder;
 //?}
@@ -93,7 +94,11 @@ public abstract class SectionCompilerMixin {
                 for (int i = 0; i < 4; i++) instance.setColor(i, XRayState.terrainAlpha(instance.getColor(i)));
                 //?}
                 //? if >=26.4 {
-                /^getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).addQuad(qx, qy, qz, quad, instance);
+                /^// 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
+                SectionBufferBuilder translucent = getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT);
+                ((FaintQuadBuffer)translucent).xray$setTransparency(255 - (XRayState.terrainAlpha(0xff000000) >>> 24));
+                translucent.addQuad(qx, qy, qz, quad, instance);
+                ((FaintQuadBuffer)translucent).xray$setTransparency(0);
                 ^///?} else {
                 getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).putBlockBakedQuad(qx, qy, qz, quad, instance);
                 //?}

@@ -69,6 +69,11 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         // Wireframe mode under vanilla's improved transparency (OIT stage pipelines; 26.4: ChunkLayerMixin).
         //? if >=26.3 && <26.4
         mixins.add("OitWireframeMixin");
+        // Fabric 26.4: vertex alpha for faint terrain (FaintQuadBuffer, TerrainShaderPatch).
+        //? if fabric && >=26.4 {
+        /*mixins.add("SectionBufferBuilderMixin");
+        mixins.add("TerrainShaderMixin");
+        *///?}
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
         mixins.add("FarEspChunkMapMixin");
