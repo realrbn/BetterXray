@@ -85,11 +85,9 @@ public final class XRayCommands {
                 config().fullbright = value;
                 XRayConfigManager.save();
             }));
-            root.then(toggle("cavefind", "message.betterxray.cave_find", () -> config().caveFind, value -> {
-                RendererCompatibility.refresh();
-                config().caveFind = value;
-                XRayRenderController.apply();
-            }));
+            root.then(literal("cavefind").executes(c -> setCaveFind(!config().caveFind))
+                .then(literal("on").executes(c -> setCaveFind(true)))
+                .then(literal("off").executes(c -> setCaveFind(false))));
             if (XRayState.WIREFRAME_TARGET) {
                 var wireframe = literal("wireframe").executes(c -> setWireframe(!config().wireframe))
                     .then(literal("on").executes(c -> setWireframe(true)))
@@ -200,6 +198,16 @@ public final class XRayCommands {
     }
 
     private static Component onOff(boolean value) { return Component.translatable(value ? "options.on" : "options.off"); }
+
+    /** Cave-Find needs sky light: refused in the Nether and the End (XRayState.caveFindAvailable). */
+    private static int setCaveFind(boolean value) {
+        if (!XRayState.caveFindAvailable()) return fail(Component.translatable("message.betterxray.cave_find_dimension"));
+        return setSwitch("message.betterxray.cave_find", value, v -> {
+            RendererCompatibility.refresh();
+            config().caveFind = v;
+            XRayRenderController.apply();
+        });
+    }
 
     private static int setSwitch(String messageKey, boolean value, Consumer<Boolean> set) {
         set.accept(value);

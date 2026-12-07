@@ -384,6 +384,10 @@ public final class XRayClient {
 
     /** Cave-Find on/off; rebuilds the meshes like the X-Ray switch. */
     public static void toggleCaveFind(Minecraft client) {
+        if (!XRayState.caveFindAvailable()) {
+            if (client.player != null) Mc.overlay(client, Component.translatable("message.betterxray.cave_find_dimension"));
+            return;
+        }
         RendererCompatibility.refresh();
         var config = XRayConfigManager.get();
         config.caveFind = !config.caveFind;

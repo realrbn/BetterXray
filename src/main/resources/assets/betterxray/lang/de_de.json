@@ -113,6 +113,8 @@
   "key.betterxray.cave_find": "Cave-Find umschalten",
   "message.betterxray.cave_find": "Cave-Find: %s",
   "option.betterxray.cave_find": "Cave-Find: %s",
+  "tooltip.betterxray.cave_find_dimension": "Cave-Find funktioniert in dieser Dimension nicht: Ohne Himmelslicht (Nether, End) lassen sich Höhlen nicht von anderem freiem Raum unterscheiden. Deine Einstellung bleibt erhalten und gilt in der Oberwelt wieder.",
+  "message.betterxray.cave_find_dimension": "Cave-Find funktioniert in dieser Dimension nicht",
   "tooltip.betterxray.cave_find": "Zeigt Höhlen durch das Gelände: Blockflächen an dunklem unterirdischem Raum (Luft, Pflanzen, Flechten, unterirdisches Wasser) bleiben massiv und hell, alles andere folgt der Gelände-Deckkraft. Die Höhle, in der du stehst, wird nicht markiert. Funktioniert eigenständig; Preset-Blöcke werden nur angezeigt, wenn zusätzlich X-Ray an ist (Standard-Hotkey U).",
   "key.betterxray.wireframe": "Wireframe umschalten",
   "message.betterxray.wireframe": "Wireframe: %s",

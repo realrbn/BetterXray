@@ -163,6 +163,12 @@ public final class XRayConfigScreen extends Screen {
         var caveFind = Button.builder(state("option.betterxray.cave_find", c.caveFind), b -> {
             c.caveFind = !c.caveFind; b.setMessage(state("option.betterxray.cave_find", c.caveFind));
         }).tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find"))).build();
+        if (!XRayState.caveFindAvailable()) {
+            // Nether, End: no sky light, so every open space would be a cave. The setting is kept for other dimensions.
+            caveFind.active = false;
+            caveFind.setMessage(state("option.betterxray.cave_find", false));
+            caveFind.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find_dimension")));
+        }
         // Hide Mobs is read at render time, so it applies at once without a chunk rebuild.
         // Cycles Off -> Behind Walls -> All.
         var hideMobs = Button.builder(hideMobsLabel(c.hideMobs), b -> {

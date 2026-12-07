@@ -140,6 +140,8 @@
   "key.betterxray.cave_find": "Toggle Cave-Find",
   "message.betterxray.cave_find": "Cave-Find: %s",
   "option.betterxray.cave_find": "Cave-Find: %s",
+  "tooltip.betterxray.cave_find_dimension": "Cave-Find does not work in this dimension: without sky light (Nether, End) caves cannot be told apart from other open space. Your setting is kept and applies again in the Overworld.",
+  "message.betterxray.cave_find_dimension": "Cave-Find does not work in this dimension",
   "tooltip.betterxray.cave_find": "Shows caves through the terrain: block faces next to dark underground space (air, plants, lichen, underground water) stay solid and lit, everything else follows the terrain opacity. The cave you are standing in is not marked. Works on its own; preset blocks are only shown when X-Ray is on as well (default hotkey U).",
   "key.betterxray.wireframe": "Toggle Wireframe",
   "message.betterxray.wireframe": "Wireframe: %s",

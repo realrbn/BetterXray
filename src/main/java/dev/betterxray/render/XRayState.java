@@ -40,6 +40,19 @@ public final class XRayState {
     private static volatile boolean supported = true;
     private static volatile boolean faintUnsupported;
     private static volatile boolean faintEncoded;
+    /**
+     * Cave-Find works in the current dimension: not in the Nether and the End (no caves to tell apart
+     * from other open space) nor in dimensions without sky light. Off there, the published snapshot
+     * has Cave-Find off (XRayRenderController.tick republishes on a dimension change).
+     */
+    private static volatile boolean caveFindDimension = true;
+    public static boolean caveFindAvailable() { return caveFindDimension; }
+    /** True when the value changed. */
+    public static boolean setCaveFindDimension(boolean value) {
+        if (caveFindDimension == value) return false;
+        caveFindDimension = value;
+        return true;
+    }
     public static Snapshot get() { return current; }
 
     /**
@@ -234,7 +247,7 @@ public final class XRayState {
         config.sanitize();
         Set<Block> blocks = BlockSelection.resolve(config.getActiveVisibleBlocks(),
             id -> XRayClient.LOGGER.warn("[XRay] Ignoring unknown block ID: {}", id));
-        current = new Snapshot(config.enabled, config.caveFind, config.terrainOpacity,
+        current = new Snapshot(config.enabled, config.caveFind && caveFindDimension, config.terrainOpacity,
             config.showWater, config.showLava, Set.copyOf(blocks),
             WIREFRAME_TARGET && config.wireframe, config.wireframeOpacity);
     }

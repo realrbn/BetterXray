@@ -61,6 +61,15 @@ public final class XRayRenderController {
                 schedule(before, XRayState.get());
             }
         }
+        // Cave-Find: not in the Nether and the End, nor in other dimensions without sky light
+        // (XRayState.caveFindAvailable). The End has sky light since 1.21.9, so it is named.
+        if (client.level != null && XRayState.setCaveFindDimension(client.level.dimensionType().hasSkyLight()
+                && client.level.dimension() != net.minecraft.world.level.Level.NETHER
+                && client.level.dimension() != net.minecraft.world.level.Level.END)) {
+            XRayState.Snapshot before = XRayState.get();
+            XRayState.publish(XRayConfigManager.get());
+            schedule(before, XRayState.get());
+        }
         if (client.level == null) {
             MobOcclusion.reset();
             changedBlocks.clear();
