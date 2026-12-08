@@ -57,7 +57,30 @@ public abstract class IndigoMixin {
         }
     }
 }
-//?} else if fabric && >=1.21.11 && <26.1 {
+//?} else if fabric && >=26.4 {
+/*import dev.betterxray.render.XRayState;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+// Fabric 26.4 with Indigo (Fabric API 0.169.1+): face culling of selected blocks. Terrain quads are
+// transformed in the subclass TerrainAltModelBlockRendererImpl (IndigoTerrainMixin, IndigoAccessor).
+@Mixin(targets = "net.fabricmc.fabric.impl.client.indigo.renderer.render.AltModelBlockRendererImpl")
+public abstract class IndigoMixin {
+    @Shadow BlockState blockState;
+    @Shadow BlockAndTintGetter level;
+    @Shadow BlockPos pos;
+
+    @Inject(method = "shouldCullFace", at = @At("HEAD"), cancellable = true)
+    private void xray$faces(Direction direction, CallbackInfoReturnable<Boolean> cir) {
+        if (direction != null && XRayState.selected(blockState) && XRayState.keepCulledFace(level, pos, direction)) cir.setReturnValue(false);
+    }
+}
+*///?} else if fabric && >=1.21.11 && <26.1 {
 /*import dev.betterxray.render.XRayState;
 import net.fabricmc.fabric.api.util.TriState;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;

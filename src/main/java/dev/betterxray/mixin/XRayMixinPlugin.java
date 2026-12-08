@@ -70,9 +70,12 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         //? if >=26.3 && <26.4
         mixins.add("OitWireframeMixin");
         // Fabric 26.4: vertex alpha for faint terrain (FaintQuadBuffer, TerrainShaderPatch).
+        // With Indigo (Fabric API 0.169.1+) its own terrain shader carries the vertex alpha.
         //? if fabric && >=26.4 {
-        /*mixins.add("SectionBufferBuilderMixin");
-        mixins.add("TerrainShaderMixin");
+        /*if (!Platform.indigoTerrain()) {
+            mixins.add("SectionBufferBuilderMixin");
+            mixins.add("TerrainShaderMixin");
+        }
         *///?}
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
@@ -85,8 +88,19 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static List<String> renderMixins() {
+        //? if fabric && >=26.4 {
+        /*// Fabric API 0.169.1+ ships Indigo again: it redirects SectionCompiler's block meshing to its own
+        // renderer, so the vanilla hooks (SectionCompilerMixin, ModelBlockRendererMixin) would see nothing.
+        if (Platform.indigoTerrain())
+            return List.of("IndigoMixin", "IndigoAccessor", "IndigoTerrainMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
+                "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",
+                "BlockEntityDispatcherMixin", "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin",
+                "KeyMappingMixin", "HighlightLevelMixin", "HighlightRenderMixin", "UnderwaterFogMixin",
+                "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin",
+                "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor");
+        *///?}
         //? if (neoforge && >=26.1) || (fabric && >=26.4) {
-        /*// NeoForge and Fabric 26.4 (no Indigo in Fabric API yet) mesh with the vanilla block renderer
+        /*// NeoForge and Fabric 26.4 with Fabric API 0.169.0 (no Indigo) mesh with the vanilla block renderer
         // (SectionCompilerMixin) instead of Indigo.
         return List.of("SectionCompilerMixin", "ModelBlockRendererMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
             "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",

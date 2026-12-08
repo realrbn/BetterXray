@@ -22,9 +22,11 @@ public final class RendererCompatibility {
 
     public static void initialize() {
         //? if !fabric || >=26.4 {
-        /*// (Neo)Forge and Fabric 26.4 (Fabric API ships no renderer API/Indigo there yet) have no FRAPI: terrain is
-        // meshed by vanilla's block renderer or by Sodium/Embeddium, both patched.
+        /*// (Neo)Forge and Fabric 26.4 with Fabric API 0.169.0 have no FRAPI: terrain is meshed by vanilla's
+        // block renderer or by Sodium/Embeddium, both patched. Fabric API 0.169.1+ on 26.4 meshes with
+        // Indigo again (IndigoTerrainMixin).
         rendererSupported = true;
+        if (Platform.indigoTerrain()) rendererName = "IndigoRenderer";
         *///?} else {
         //? if >=1.21.4 {
         String renderer = Renderer.get().getClass().getName();

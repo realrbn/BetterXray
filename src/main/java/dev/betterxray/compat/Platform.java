@@ -45,6 +45,15 @@ public final class Platform {
         return isModLoaded("sodium");
     }
 
+    /**
+     * Fabric 26.4: Fabric API 0.169.1+ ships Indigo again, which meshes terrain through its own block
+     * renderer (IndigoMixin, IndigoTerrainMixin); 0.169.0 had none and vanilla's renderer is patched
+     * instead (SectionCompilerMixin). Sodium replaces both.
+     */
+    public static boolean indigoTerrain() {
+        return LOADER.equals("fabric") && isModLoaded("fabric-renderer-indigo") && !sodiumLoaded();
+    }
+
     /** Installed version of a mod, or "0" when it is unknown. */
     public static String modVersion(String id) {
         //? if fabric {

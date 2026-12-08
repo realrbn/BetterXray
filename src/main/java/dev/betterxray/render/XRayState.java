@@ -96,10 +96,13 @@ public final class XRayState {
     /** Opacity 0%: unselected terrain is not emitted at all instead of drawn fully transparent. */
     public static float opacity() { return current.opacity(); }
     public static boolean hideTerrain() { return enabled() && (noFaintTerrain() || (current.opacity() <= 0f && !wireframe())); }
-    /** Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4, an unpatched terrain shader (TerrainShaderPatch). */
+    /**
+     * Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4 without Indigo, an unpatched
+     * terrain shader (TerrainShaderPatch). Indigo's terrain shader has real vertex alpha.
+     */
     private static boolean noFaintTerrain() {
         //? if fabric && >=26.4 {
-        /*return faintUnsupported || !TerrainShaderPatch.applied();
+        /*return faintUnsupported || (!dev.betterxray.compat.Platform.indigoTerrain() && !TerrainShaderPatch.applied());
         *///?} else
         return faintUnsupported;
     }
