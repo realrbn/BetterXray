@@ -18,7 +18,10 @@ public abstract class FluidMixin {
     }
     @Inject(method = "isFaceOccludedByNeighbor", at = @At("HEAD"), cancellable = true)
     private static void xray$face(Direction direction, float height, BlockState neighbor, CallbackInfoReturnable<Boolean> cir) {
-        if (XRayState.enabled() && !XRayState.selected(neighbor)) cir.setReturnValue(false);
+        if (!XRayState.enabled()) return;
+        // Every fluid face passes through here: a FluidOrderMixin pass leaves the others out.
+        if (dev.betterxray.render.FluidOrder.skipped(direction)) cir.setReturnValue(true);
+        else if (!XRayState.selected(neighbor)) cir.setReturnValue(false);
     }
 }
 //?} else if >=1.21.2 {

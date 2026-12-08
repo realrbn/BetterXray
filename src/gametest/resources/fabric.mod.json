@@ -16,6 +16,7 @@
       "dev.betterxray.test.TagsCommandsTest",
       "dev.betterxray.test.StructureFinderTest",
       "dev.betterxray.test.UpdateCheckTest",
+      "dev.betterxray.test.WaterTest",
       "dev.betterxray.test.ShaderBaselineTest"
     ]
   },

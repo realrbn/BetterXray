@@ -77,6 +77,9 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             mixins.add("TerrainShaderMixin");
         }
         *///?}
+        // Fabric 26.x vanilla/Indigo meshing: fluids after the blocks, water surfaces last (FluidOrder).
+        //? if fabric && >=26.1
+        mixins.add("FluidOrderMixin");
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
         mixins.add("FarEspChunkMapMixin");

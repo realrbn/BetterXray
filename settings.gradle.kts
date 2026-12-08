@@ -16,8 +16,7 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        // 26.4: Fabric only for now (no NeoForge build yet); the game is still a release candidate,
-        // see minecraft_version in versions/26.4/gradle.properties.
+        // 26.4: Fabric only for now (no NeoForge build yet).
         versions("1.20.1", "1.21.1", "1.21.11", "26.2", "26.3", "26.4")
         version("1.20.1-forge", "1.20.1").buildscript("build.forge-legacy.gradle.kts")
         version("1.21.1-forge", "1.21.1").buildscript("build.forge.gradle")
