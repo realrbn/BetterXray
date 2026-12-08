@@ -36,10 +36,12 @@ public abstract class SodiumFluidFacesMixin {
 /*import dev.betterxray.render.XRayState;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.DefaultFluidRenderer;
 import net.minecraft.core.*;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -48,12 +50,27 @@ public abstract class SodiumFluidFacesMixin {
     @Inject(method = "isFullBlockFluidSideVisible", at = @At("HEAD"), cancellable = true)
     private void xray$visible(BlockGetter view, BlockPos pos, Direction face, FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
         if (!XRayState.enabled()) return;
-        BlockState neighbor = view.getBlockState(pos.relative(face));
+        BlockPos neighborPos = pos.relative(face);
+        BlockState neighbor = view.getBlockState(neighborPos);
+        if (view instanceof BlockAndTintGetter level && xray$opaqueCaveWall(level, neighborPos, face)) return;
         if (!XRayState.selected(neighbor)) cir.setReturnValue(!neighbor.getFluidState().getType().isSame(fluid.getType()));
     }
-    @Inject(method = "isFluidSideExposed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;F)Z", at = @At("HEAD"), cancellable = true)
-    private void xray$exposed(BlockState own, BlockState neighbor, Direction face, float height, CallbackInfoReturnable<Boolean> cir) {
-        if (XRayState.enabled() && !XRayState.selected(neighbor)) cir.setReturnValue(height > 0);
+    // Sodium 0.8.15 removed the (own, neighbor, face, height) overload, like 0.9.3 did on 26.x.
+    @Inject(method = "isFluidSideExposed(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;F)Z", at = @At("HEAD"), cancellable = true)
+    private void xray$exposed(BlockAndTintGetter view, BlockState own, BlockPos neighborPos, Direction face, float height,
+            CallbackInfoReturnable<Boolean> cir) {
+        if (!XRayState.enabled() || xray$opaqueCaveWall(view, neighborPos, face)) return;
+        if (!XRayState.selected(view.getBlockState(neighborPos))) cir.setReturnValue(height > 0);
+    }
+    /^*
+     * Cave-Find: the neighbor's face toward the fluid is a cave face, drawn opaque (SodiumBlockMixin).
+     * A forced fluid face would lie in the same plane and z-fight with it (flickering underground
+     * water), so Sodium's own culling decides there.
+     ^/
+    @Unique
+    private static boolean xray$opaqueCaveWall(BlockAndTintGetter level, BlockPos neighborPos, Direction face) {
+        return XRayState.caveFind() && !XRayState.selected(level.getBlockState(neighborPos))
+            && XRayState.caveFace(level, neighborPos, face.getOpposite());
     }
 }
 *///?} else if >=1.21 {
