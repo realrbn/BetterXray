@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.betterxray.compat.Mc;
@@ -30,6 +31,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Client commands {@code /betterxray} (alias {@code /bxray}): switch the features, edit the active
@@ -55,6 +57,13 @@ public final class XRayCommands {
     private static final class Tree<S> {
         LiteralArgumentBuilder<S> literal(String name) { return LiteralArgumentBuilder.literal(name); }
         <T> RequiredArgumentBuilder<S, T> argument(String name, ArgumentType<T> type) { return RequiredArgumentBuilder.argument(name, type); }
+        /** Suggestions computed on the client from the config (they never read the source). */
+        SuggestionProvider<S> clientSuggestions(Function<SuggestionsBuilder, CompletableFuture<Suggestions>> suggester) {
+            //? if neoforge && >=26.4 {
+            /*return new ClientSuggestion(suggester).toBrigadier();
+            *///?} else
+            return (c, builder) -> suggester.apply(builder);
+        }
 
         LiteralArgumentBuilder<S> build(String name) {
             var root = literal(name).executes(c -> help(name));
@@ -145,7 +154,7 @@ public final class XRayCommands {
                 .then(argument("search", StringArgumentType.greedyString())
                     .executes(c -> listTags(StringArgumentType.getString(c, "search")))));
             root.then(literal("tag").then(argument("tag", StringArgumentType.greedyString())
-                .suggests((c, builder) -> suggestTags(builder))
+                .suggests(clientSuggestions(XRayCommands::suggestTags))
                 .executes(c -> showTag(StringArgumentType.getString(c, "tag")))));
 
             // Developer debug mode; not listed in the help. Only with "debug": true in the config:
@@ -170,10 +179,10 @@ public final class XRayCommands {
         /** {@code add}, {@code remove}, {@code list} and {@code clear} for the active preset or the highlight list. */
         private void addEntryCommands(LiteralArgumentBuilder<S> parent, boolean highlight) {
             parent.then(literal("add").then(argument("blocks", StringArgumentType.greedyString())
-                .suggests((c, builder) -> suggestEntries(builder, highlight, true))
+                .suggests(clientSuggestions(builder -> suggestEntries(builder, highlight, true)))
                 .executes(c -> add(highlight, StringArgumentType.getString(c, "blocks")))));
             parent.then(literal("remove").then(argument("blocks", StringArgumentType.greedyString())
-                .suggests((c, builder) -> suggestEntries(builder, highlight, false))
+                .suggests(clientSuggestions(builder -> suggestEntries(builder, highlight, false)))
                 .executes(c -> remove(highlight, StringArgumentType.getString(c, "blocks")))));
             parent.then(literal("list").executes(c -> list(highlight)));
             parent.then(literal("clear").executes(c -> clear(highlight)));

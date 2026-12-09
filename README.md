@@ -47,7 +47,8 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 | 26.2    | NeoForge 26.2.0.89+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.3    | Fabric (Loader 0.19.5+, API 0.160.7+) | 25+ | Sodium 0.9.2+ (0.9.x), Iris 1.11.x |
 | 26.3    | NeoForge 26.3.0.64-beta+ | 25+ | Sodium 0.9.2+ (0.9.x) |
-| 26.4 (RC) | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
+| 26.4    | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
+| 26.4    | NeoForge 26.4.0.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x) |
 
 All builds share the same feature set. [Mod Menu](https://modrinth.com/mod/modmenu) is optionally
 supported on Fabric; on NeoForge and Forge the configuration is also available from the Mods screen.

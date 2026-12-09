@@ -16,7 +16,6 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        // 26.4: Fabric only for now (no NeoForge build yet).
         versions("1.20.1", "1.21.1", "1.21.11", "26.2", "26.3", "26.4")
         version("1.20.1-forge", "1.20.1").buildscript("build.forge-legacy.gradle.kts")
         version("1.21.1-forge", "1.21.1").buildscript("build.forge.gradle")
@@ -24,6 +23,7 @@ stonecutter {
         version("1.21.11-neoforge", "1.21.11").buildscript("build.neoforge.gradle.kts")
         version("26.2-neoforge", "26.2").buildscript("build.neoforge.gradle.kts")
         version("26.3-neoforge", "26.3").buildscript("build.neoforge.gradle.kts")
+        version("26.4-neoforge", "26.4").buildscript("build.neoforge.gradle.kts")
         vcsVersion = "26.3"
     }
 }

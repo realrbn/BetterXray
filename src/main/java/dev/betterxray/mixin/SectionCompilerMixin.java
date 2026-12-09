@@ -93,12 +93,16 @@ public abstract class SectionCompilerMixin {
                 ^///?} else {
                 for (int i = 0; i < 4; i++) instance.setColor(i, XRayState.terrainAlpha(instance.getColor(i)));
                 //?}
-                //? if >=26.4 {
-                /^// 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
+                //? if fabric && >=26.4 {
+                /^// Fabric 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
                 SectionBufferBuilder translucent = getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT);
                 ((FaintQuadBuffer)translucent).xray$setTransparency(255 - (XRayState.terrainAlpha(0xff000000) >>> 24));
                 translucent.addQuad(qx, qy, qz, quad, instance);
                 ((FaintQuadBuffer)translucent).xray$setTransparency(0);
+                ^///?} else if >=26.4 {
+                /^// NeoForge 26.4 keeps the tint alpha in the vertex data (SectionBufferBuilder patch) and its own
+                // terrain.vsh reads it: no FaintQuadBuffer or TerrainShaderPatch needed.
+                getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).addQuad(qx, qy, qz, quad, instance);
                 ^///?} else {
                 getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).putBlockBakedQuad(qx, qy, qz, quad, instance);
                 //?}

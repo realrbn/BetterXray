@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if fabric && >=26.1 {
+//? if >=26.1 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -29,15 +29,22 @@ import java.util.List;
  * passes (FluidOrder): surfaces above the camera, all other fluid faces, surfaces below the camera.
  * Seen from above the water surface then lies on everything under it, seen from below behind it.
  * The camera height is the one at meshing time; sections are rebuilt when X-Ray is toggled.
+ * NeoForge 26.x meshes in its five-argument compile overload (the four-argument one delegates), with the
+ * same block loop; the deferred fluids are meshed before its layers are built (entrySet).
  */
 @Mixin(SectionCompiler.class)
 public abstract class FluidOrderMixin {
+    //? if neoforge {
+    /*private static final String COMPILE = "compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Ljava/util/List;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;";
+    *///?} else
+    private static final String COMPILE = "compile";
+
     private record Deferred(FluidRenderer renderer, BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output,
                             BlockState block, FluidState fluid, Operation<Void> original) {
         void run() { original.call(renderer, level, pos, output, block, fluid); }
     }
 
-    @WrapOperation(method = "compile", at = @At(value = "INVOKE",
+    @WrapOperation(method = COMPILE, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/block/FluidRenderer;tesselate(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/client/renderer/block/FluidRenderer$Output;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)V"))
     private void xray$defer(FluidRenderer renderer, BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output,
                             BlockState block, FluidState fluid, Operation<Void> original,
@@ -47,7 +54,7 @@ public abstract class FluidOrderMixin {
         fluids.get().add(new Deferred(renderer, level, pos.immutable(), output, block, fluid, original));
     }
 
-    @Inject(method = "compile", at = @At(value = "INVOKE", target = "Ljava/util/Map;entrySet()Ljava/util/Set;", ordinal = 0))
+    @Inject(method = COMPILE, at = @At(value = "INVOKE", target = "Ljava/util/Map;entrySet()Ljava/util/Set;", ordinal = 0))
     private void xray$fluids(CallbackInfoReturnable<?> cir, @Share("fluids") LocalRef<List<Deferred>> fluids) {
         List<Deferred> deferred = fluids.get();
         if (deferred == null) return;

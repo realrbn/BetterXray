@@ -3,7 +3,7 @@ package dev.betterxray.render;
 import net.minecraft.core.Direction;
 
 /**
- * Fabric 26.x vanilla meshing (FluidOrderMixin, FluidMixin): while the X-Ray view is on, the
+ * 26.x vanilla meshing on Fabric and NeoForge (FluidOrderMixin, FluidMixin): while the X-Ray view is on, the
  * translucent layer is drawn unsorted (TranslucentSortMixin), in meshing order. A section's fluids
  * are therefore meshed in passes, so each fluid block's surface or its other faces can be left out:
  * the side and bottom faces first, then the surfaces below the camera on top of them.

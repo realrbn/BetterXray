@@ -589,7 +589,11 @@ public final class NeoForgeValidation {
         /*var holder = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
             .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, Mc.id("minecraft", "igloo")));
         *///?}
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*var start = holder.value().generate(holder, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(),
+            random.createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED), random,
+            level.getStructureTemplateManager(), level.getSeed(), origin, level, biome -> true);
+        *///?} else if >=26.3 {
         var start = holder.value().generate(holder, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(),
             random.createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED), random,
             level.getStructureTemplateManager(), level.getSeed(), origin, 0, level, biome -> true);
@@ -600,7 +604,8 @@ public final class NeoForgeValidation {
         /*var start = holder.value().generate(level.registryAccess(), generator, generator.getBiomeSource(), random,
             level.getStructureManager(), level.getSeed(), origin, 0, level, biome -> true);
         *///?}
-        if (!start.isValid()) throw new AssertionError("Igloo did not generate");
+        // 26.4 returns null instead of an invalid start (isValid() was a non-empty piece list).
+        if (start == null || start.getPieces().isEmpty()) throw new AssertionError("Igloo did not generate");
         //? if >=26.1 {
         int ox = origin.x(), oz = origin.z();
         long packed = origin.pack();

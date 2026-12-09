@@ -105,7 +105,9 @@ final class TransferChecks {
 
     /** Button presses take an input event since 1.21.9. */
     private static void press(Button button) {
-        //? if >=1.21.11 {
+        //? if >=26.4 {
+        /*button.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0, false));
+        *///?} else if >=1.21.11 {
         button.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
         //?} else
         /*button.onPress();*/
