@@ -1,19 +1,55 @@
 package dev.betterxray.compat.sodium;
 
 //? if >=26.1 {
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.render.XRayState;
+import net.caffeinemc.mods.sodium.client.model.quad.properties.ModelQuadFacing;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.DefaultFluidRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.Material;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.*;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(DefaultFluidRenderer.class)
 public abstract class SodiumFluidFacesMixin {
+    /** World Y of the fluid block being meshed (writeQuad only gets the section-relative offset). */
+    @Unique private int xray$blockY;
+
+    // One renderer per meshing thread. The render parameters differ between 0.9 releases (26.4 adds
+    // the FluidModel), so the block position is captured via @Local (first BlockPos argument).
+    @Inject(method = "render", at = @At("HEAD"))
+    private void xray$block(CallbackInfo ci, @Local(argsOnly = true, ordinal = 0) BlockPos pos) {
+        xray$blockY = pos.getY();
+    }
+
+    /**
+     * The unsorted translucent pass (SodiumSortMixin, SodiumMeshOrderMixin) draws a section's quads
+     * bucket by bucket: POS_X, POS_Y, POS_Z, NEG_X, NEG_Y, NEG_Z, UNASSIGNED. A flat water surface (POS_Y)
+     * was then covered by the water's side and bottom faces along an underwater hill, so the surface
+     * seemed missing above it and the water started at the floor. Surfaces at or below the camera go
+     * to UNASSIGNED (never culled), drawn last: seen from above the surface lies on everything under
+     * it. Surfaces above the camera stay early, behind the faces seen from below (as FluidOrderMixin
+     * does for vanilla meshing). The camera height is the one at meshing time; sections are rebuilt
+     * when X-Ray is toggled.
+     */
+    @ModifyVariable(method = "writeQuad", at = @At("HEAD"), argsOnly = true)
+    private ModelQuadFacing xray$surfaceLast(ModelQuadFacing facing, @Local(argsOnly = true) Material material,
+            @Local(argsOnly = true) boolean flip) {
+        if (facing != ModelQuadFacing.POS_Y || flip || !material.isTranslucent() || !XRayState.enabled()) return facing;
+        // Read on the meshing thread: a slightly stale height only matters right at the surface.
+        var camera = Minecraft.getInstance().getCameraEntity();
+        double cameraY = camera != null ? camera.getEyeY() : Double.MAX_VALUE;
+        return cameraY >= xray$blockY + 1 ? ModelQuadFacing.UNASSIGNED : facing;
+    }
+
     @Inject(method = "isFullBlockFluidSideVisible", at = @At("HEAD"), cancellable = true)
     private void xray$visible(BlockGetter view, BlockPos pos, Direction face, FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
         if (!XRayState.enabled()) return;

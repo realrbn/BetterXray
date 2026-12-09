@@ -50,7 +50,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             if (!Platform.sodiumLoaded()) return List.of();
             //? if >=26.1 {
             return List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumOcclusionMixin", "SodiumFluidMixin",
-                "SodiumFluidFacesMixin", "SodiumPipelineMixin", "SodiumSortMixin");
+                "SodiumFluidFacesMixin", "SodiumMeshOrderMixin", "SodiumPipelineMixin", "SodiumSortMixin");
             //?} else if >=1.21 {
             /*var sodium = new ArrayList<>(List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin", "SodiumSortMixin"));
             // Wireframe mode: Sodium 0.8 draws terrain with its own GL state.
