@@ -47,7 +47,7 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 | 26.2    | NeoForge 26.2.0.89+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.3    | Fabric (Loader 0.19.5+, API 0.160.7+) | 25+ | Sodium 0.9.2+ (0.9.x), Iris 1.11.x |
 | 26.3    | NeoForge 26.3.0.64-beta+ | 25+ | Sodium 0.9.2+ (0.9.x) |
-| 26.4 (RC) | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x); no Iris build for 26.4 yet |
+| 26.4 (RC) | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
 
 All builds share the same feature set. [Mod Menu](https://modrinth.com/mod/modmenu) is optionally
 supported on Fabric; on NeoForge and Forge the configuration is also available from the Mods screen.
@@ -247,7 +247,7 @@ argument `-Dbetterxray.updateCheck.url=off`.
 
 - **Sodium** is supported in the versions listed above; other Sodium releases are declared
   incompatible. On Forge 1.20.1, **Embeddium** takes its place.
-- **Shader packs (Iris):** on Fabric 26.3 with Iris 1.11.x, X-Ray, Cave-Find, highlights and ESP
+- **Shader packs (Iris):** on Fabric 26.3 with Iris 1.11.x and Fabric 26.4 with Iris 1.12.x, X-Ray, Cave-Find, highlights and ESP
   keep working under an active shader pack (tested with Complementary, BSL, MakeUp Ultra Fast and
   Sildur's Vibrant). Packs using `separateAo` (Complementary, BSL) ignore the terrain opacity, so
   faint terrain is hidden there; the experimental **Shader Opacity** switch patches them to show it

@@ -1,20 +1,25 @@
 package dev.betterxray.compat;
 
 import dev.betterxray.XRayClient;
-//? if fabric && >=26.3 && <26.4 {
+//? if fabric && >=26.3 {
+// 26.4 moved RenderPipeline back to blaze3d (Iris 1.12 follows).
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?}
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.api.v0.IrisProgram;
 //?}
 
 /**
- * Shader support: the only class that calls Iris directly. Fabric 26.3 compiles
- * against Iris' API; every other target (and a game without Iris) gets the no-op branch. Iris maps
+ * Shader support: the only class that calls Iris directly. Fabric 26.3 (Iris 1.11) and 26.4 (Iris 1.12)
+ * compile against Iris' API; every other target (and a game without Iris) gets the no-op branch. Iris maps
  * render pipelines by identity to shader-pack programs and keeps the pipeline's own state (depth,
  * blending) for the override, so Better X-Ray's pipeline copies only need to be made known.
  */
 public final class IrisCompat {
-    //? if fabric && >=26.3 && <26.4 {
+    //? if fabric && >=26.3 {
     private static final boolean PRESENT = Platform.isModLoaded("iris");
     /** API revision 4: assignPipeline (0.3), shadow programs and callbacks (0.4). */
     private static final int MIN_API_REVISION = 4;
@@ -64,6 +69,24 @@ public final class IrisCompat {
         }
     }
 
+    /** Always-on-top gizmo lines without depth test (OnTopGizmos): drawn with the pack's line program. */
+    public static void assignLines(Object pipeline) {
+        if (!PRESENT || broken) return;
+        try {
+            IrisApi.getInstance().assignPipeline((RenderPipeline) pipeline, IrisProgram.LINES);
+        } catch (RuntimeException | LinkageError e) {
+            broken = true;
+            XRayClient.LOGGER.warn("[XRay] Cannot register a pipeline with Iris; highlights may be hidden behind terrain under shaders", e);
+        }
+    }
+
+    /** A shader pack is active (Iris API). */
+    public static boolean packInUse() {
+        if (!PRESENT || broken) return false;
+        try { return IrisApi.getInstance().isShaderPackInUse(); }
+        catch (LinkageError e) { broken = true; return false; }
+    }
+
     /**
      * The active pack cannot show faint terrain: with {@code separateAo=true} Iris stores ambient
      * occlusion in the vertex alpha and packs such as Complementary and BSL ignore it as opacity, so
@@ -93,7 +116,7 @@ public final class IrisCompat {
      * so faint quads can carry their opacity past {@code separateAo}. Only the config switch; the
      * shaders follow it after {@link #reloadShaders}.
      */
-    /** Iris is installed on a target with shader support (Fabric 26.3; 26.4 waits for an Iris build). */
+    /** Iris is installed on a target with shader support (Fabric 26.3+). */
     public static boolean available() { return PRESENT; }
 
     public static boolean opacityPatch() {
@@ -118,6 +141,8 @@ public final class IrisCompat {
     }
     //?} else {
     /*public static void assignFaintModel(Object pipeline) {}
+    public static void assignLines(Object pipeline) {}
+    public static boolean packInUse() { return false; }
     public static boolean shadersSupported() { return false; }
     public static boolean available() { return false; }
     public static boolean faintUnsupported() { return false; }

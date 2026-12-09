@@ -10,6 +10,8 @@ import net.minecraft.client.renderer.rendertype.RenderSetup;
 public interface RenderSetupCopy {
     /** The same setup drawn with another pipeline (26.4: outside OIT stages; the stages keep theirs). */
     RenderSetup xray$copy(RenderPipeline pipeline);
+    /** The same, with sorting on upload switched on or off (only quads can be sorted). */
+    RenderSetup xray$copy(RenderPipeline pipeline, boolean sort);
     //? if >=26.4 {
     /*/^* The pipeline outside OIT stages (26.4 render types no longer expose it). ^/
     RenderPipeline xray$pipeline();

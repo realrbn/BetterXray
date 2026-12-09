@@ -1,7 +1,7 @@
 package dev.betterxray.compat.iris;
 
-// Iris 1.11 (Fabric 26.3+) only: experimental faint terrain under separateAo packs.
-//? if fabric && >=26.3 && <26.4 {
+// Iris 1.11/1.12 (Fabric 26.3+) only: experimental faint terrain under separateAo packs.
+//? if fabric && >=26.3 {
 import dev.betterxray.XRayClient;
 import dev.betterxray.compat.IrisCompat;
 import dev.betterxray.compat.IrisShaderPatch;

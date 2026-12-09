@@ -42,6 +42,33 @@ public final class XRayPipelines {
             return RenderType.create("betterxray_faint_model", setup.xray$copy(pipeline));
         });
     }
+    //? if fabric && >=26.4 {
+    /*private static final Map<RenderType, RenderType> ON_TOP_COPIES = new IdentityHashMap<>();
+    /^*
+     * Always-on-top gizmo lines under a shader pack (OnTopGizmos): the same line pipeline without
+     * depth test or depth writes, drawn with the pack's line program (IrisCompat).
+     ^/
+    public static RenderType onTopLines(RenderType source) {
+        return ON_TOP_COPIES.computeIfAbsent(source, type -> {
+            RenderSetupCopy setup = (RenderSetupCopy)(Object)((RenderTypeAccessor)type).xray$setup();
+            RenderPipeline original = setup.xray$pipeline();
+            DepthStencilState depth = original.getDepthStencilState();
+            if (depth == null) return type;
+            var colors = original.getColorTargetStates().toArray(ColorTargetState[]::new);
+            var snippet = new RenderPipeline.Snippet(original.getShaders(),
+                Optional.of(original.getShaderDefines()), Optional.of(original.getBindGroupLayouts()), colors, colors.length,
+                Optional.of(new DepthStencilState(CompareOp.ALWAYS_PASS, false, depth.depthBiasScaleFactor(), depth.depthBiasConstant())),
+                Optional.of(original.getPolygonMode()), Optional.of(original.isCull()),
+                original.getVertexFormatBindings().toArray(com.mojang.blaze3d.vertex.VertexFormat[]::new),
+                Optional.of(original.getPrimitiveTopology()), original.pushConstantSize());
+            RenderPipeline pipeline = RenderPipeline.builder(snippet).withLocation(Mc.id("betterxray",
+                original.getLocation().getNamespace() + "/" + original.getLocation().getPath() + "_on_top")).build();
+            IrisCompat.assignLines(pipeline);
+            // Lines cannot be sorted on upload (only quads); keep the source's setting.
+            return RenderType.create("betterxray_on_top_lines", setup.xray$copy(pipeline, type.sortOnUpload()));
+        });
+    }
+    *///?}
     public static RenderPipeline translucent(RenderPipeline original) {
         if (!XRayState.enabled()) return original;
         // Wireframe mode: the same copy with a line polygon mode. Vertex data and shaders stay, so

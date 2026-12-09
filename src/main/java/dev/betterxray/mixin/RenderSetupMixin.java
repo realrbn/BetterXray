@@ -70,20 +70,21 @@ public abstract class RenderSetupMixin implements RenderSetupCopy {
     //? if >=26.4 {
     /*@Override public RenderPipeline xray$pipeline() { return pipelineProvider.apply(null); }
     *///?}
-    @Override public RenderSetup xray$copy(RenderPipeline pipeline) {
+    @Override public RenderSetup xray$copy(RenderPipeline pipeline) { return xray$copy(pipeline, true); }
+    @Override public RenderSetup xray$copy(RenderPipeline pipeline, boolean sort) {
         //? if >=26.4 {
         /*Function<@Nullable OitStage, RenderPipeline> original = pipelineProvider;
         return xray$create(stage -> stage == null ? pipeline : original.apply(stage), textures, useLightmap, useOverlay,
-            layeringTransform, textureTransform, outlineProperty, outlineTextureName, affectsCrumbling, true, forceSolidModelPhase);
+            layeringTransform, textureTransform, outlineProperty, outlineTextureName, affectsCrumbling, sort, forceSolidModelPhase);
         *///?} else if >=26.3 {
         return xray$create(pipeline, oitPipelineSet, textures, useLightmap, useOverlay, layeringTransform,
-            textureTransform, outlineProperty, outlineTextureName, affectsCrumbling, true, forceSolidModelPhase);
+            textureTransform, outlineProperty, outlineTextureName, affectsCrumbling, sort, forceSolidModelPhase);
         //?} else if >=26.1 {
         /*return xray$create(pipeline, textures, useLightmap, useOverlay, layeringTransform, outputTarget,
-            textureTransform, outlineProperty, affectsCrumbling, true);
+            textureTransform, outlineProperty, affectsCrumbling, sort);
         *///?} else {
         /*return xray$create(pipeline, textures, useLightmap, useOverlay, layeringTransform, outputTarget,
-            textureTransform, outlineProperty, affectsCrumbling, true, bufferSize);
+            textureTransform, outlineProperty, affectsCrumbling, sort, bufferSize);
         *///?}
     }
 }
