@@ -97,6 +97,14 @@ tasks.processResources {
 }
 
 // Fabric's client gametest API exists from 1.21.4 on; older targets use the validation fixture.
+// -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
+// GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
+val localUpdateCheck = (findProperty("updateCheck") as String?)
+    ?.let { if (it.isBlank()) rootProject.file("run/update-check.json") else rootProject.file(it) }?.absolutePath
+loom.runs.matching { it.name == "client" }.configureEach {
+    if (localUpdateCheck != null) property("betterxray.updateCheck.url", localUpdateCheck)
+}
+
 val hasClientGameTests = stonecutter.eval(sc.current.version, ">=1.21.4")
 
 if (hasClientGameTests) {

@@ -244,6 +244,11 @@ listed for that version. Nothing is sent anywhere, and nothing is shown
 on multiplayer servers. Turn it off with the **Update Check** button in the X-Ray menu or the JVM
 argument `-Dbetterxray.updateCheck.url=off`.
 
+The same file can carry a short announcement (e.g. a new Minecraft version being supported). It is
+shown in yellow under the title of the Better X-Ray menu, never in the chat. Opening the menu in a
+world also runs the check, so this works on multiplayer servers too; the Update Check switch turns
+it off as well.
+
 ## Compatibility and limitations
 
 - **Sodium** is supported in the versions listed above; other Sodium releases are declared

@@ -30,6 +30,10 @@ tasks.withType(JavaCompile).configureEach {
 // the userdev configurations, so the client run becomes the validation run:
 // ./gradlew :1.21.1-forge:runClient -Pvalidation (jar installed into run-validation/mods).
 def validationRun = hasProperty('validation')
+// -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
+// GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
+def localUpdateCheck = findProperty('updateCheck') == null ? null
+    : (findProperty('updateCheck').toString().isBlank() ? rootProject.file('run/update-check.json') : rootProject.file(findProperty('updateCheck').toString())).absolutePath
 sourceSets.create('neoforgeValidation') {
     compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 }
@@ -58,6 +62,8 @@ minecraft {
                 systemProperty 'betterxray.updateCheck.url', 'off'
                 // -PonlyWireframe: only the Wireframe steps (NeoForgeValidation.ONLY_WIREFRAME).
                 if (project.hasProperty('onlyWireframe')) systemProperty 'betterxray.validation.only', 'wireframe'
+            } else if (localUpdateCheck != null) {
+                systemProperty 'betterxray.updateCheck.url', localUpdateCheck
             }
         }
         register('server') {

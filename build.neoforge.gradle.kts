@@ -83,6 +83,11 @@ dependencies {
     compileOnly(fileTree(layout.buildDirectory.dir("sodium-libs")) { include("*.jar") }.builtBy(extractSodium))
 }
 
+// -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
+// GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
+val localUpdateCheck = (findProperty("updateCheck") as String?)
+    ?.let { if (it.isBlank()) rootProject.file("run/update-check.json") else rootProject.file(it) }?.absolutePath
+
 neoForge {
     version = property("neo_version").toString()
     addModdingDependenciesTo(validation)
@@ -94,6 +99,7 @@ neoForge {
         }
         register("client") {
             client()
+            if (localUpdateCheck != null) systemProperty("betterxray.updateCheck.url", localUpdateCheck)
         }
         register("server") {
             server()

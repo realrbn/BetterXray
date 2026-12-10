@@ -21,6 +21,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +35,12 @@ import java.util.concurrent.CompletableFuture;
  * The hint is only added to the local chat and only while a singleplayer world is open; nothing
  * is ever sent to a server. Every failure (offline, HTTP error, bad JSON, missing entry, newer
  * local build, …) is logged once and otherwise ignored.
+ *
+ * <p>The same file can carry a global message for the Better X-Ray menu
+ * ({@code mods.<projectId>.message} with {@code showMessage: true}); it is never put into the chat.
+ * Opening the menu in a world also starts the check, so players who only join servers see the
+ * message too. {@code -Dbetterxray.updateCheck.url} may point to a local file for testing; that file
+ * is read again every time the menu opens.</p>
  */
 public final class UpdateChecker {
     public static final String DEFAULT_URL = "https://realrbn.github.io/update-check/update-check.json";
@@ -40,13 +48,18 @@ public final class UpdateChecker {
     public static final String PROJECT_ID = "1713176";
     public static final String LOADER = Platform.LOADER;
     public static final String FALLBACK_PAGE = "https://www.curseforge.com/minecraft/mc-mods/better-xray";
-    /** Overrides the JSON URL (e.g. for tests); the value {@code off} disables the check. */
+    /**
+     * Overrides the JSON source (e.g. for tests): an http(s) URL, a {@code file:} URI or a plain
+     * file path; the value {@code off} disables the check.
+     */
     public static final String URL_PROPERTY = "betterxray.updateCheck.url";
     private static final int MAX_BYTES = 1 << 20;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     /** Longer changelog texts are cut off (a short note, not release notes). */
     static final int MAX_CHANGELOG = 300;
+    /** Longer menu messages are cut off. */
+    static final int MAX_MESSAGE = 300;
 
     public enum Status {
         UPDATE_AVAILABLE, UP_TO_DATE, INSTALLED_NEWER, PROJECT_NOT_LISTED, LOADER_NOT_LISTED,
@@ -66,6 +79,8 @@ public final class UpdateChecker {
     private static boolean handled;
     private static Component lastMessage;
     private static Component lastChangelog;
+    /** Menu message of the last read JSON, or {@code null} (none, switched off or not read yet). */
+    private static volatile String message;
 
     private UpdateChecker() {}
 
@@ -90,16 +105,80 @@ public final class UpdateChecker {
         }
     }
 
+    /**
+     * Called whenever the Better X-Ray menu is opened. Starts the check if it has not run yet this
+     * session, but only in a world (never from the title screen) unless the source is a local file.
+     * A local file is read again each time, so edits to it show up when the menu is reopened.
+     */
+    public static void menuOpened(Minecraft client) {
+        if (!dev.betterxray.config.XRayConfigManager.get().updateCheckEnabled) return;
+        String url = sourceUrl();
+        Path local = localFile(url);
+        if (!started) {
+            if (client.level == null && local == null) return;
+            started = true;
+            start();
+        } else if (local != null) {
+            try {
+                message = message(readLocal(local), PROJECT_ID);
+            } catch (IOException | RuntimeException e) {
+                message = null;
+                XRayClient.LOGGER.info("[XRay] Update check: local file {} not readable ({})", local, e.toString());
+            }
+        }
+    }
+
+    private static String sourceUrl() {
+        return System.getProperty(URL_PROPERTY, DEFAULT_URL).trim();
+    }
+
     private static void start() {
         String installed = modVersion("betterxray");
         String minecraft = modVersion("minecraft");
-        String url = System.getProperty(URL_PROPERTY, DEFAULT_URL).trim();
+        String url = sourceUrl();
         if (url.isEmpty() || url.equalsIgnoreCase("off")) {
             finish(Result.of(Status.DISABLED, "disabled by -D" + URL_PROPERTY));
             return;
         }
-        fetch(url, installed, minecraft).whenComplete((value, error) ->
+        Path local = localFile(url);
+        CompletableFuture<Result> pending = local == null ? fetch(url, installed, minecraft)
+            : CompletableFuture.supplyAsync(() -> {
+                try {
+                    return read(readLocal(local), minecraft, installed);
+                } catch (IOException e) {
+                    return Result.of(Status.UNREACHABLE, e.toString());
+                }
+            });
+        pending.whenComplete((value, error) ->
             finish(error != null ? Result.of(Status.UNREACHABLE, error.toString()) : value));
+    }
+
+    /** Evaluates a downloaded or local JSON text and keeps its menu message. */
+    private static Result read(String json, String minecraft, String installed) {
+        message = message(json, PROJECT_ID);
+        return evaluate(json, PROJECT_ID, LOADER, minecraft, installed);
+    }
+
+    /**
+     * The local file a source names: a {@code file:} URI or a plain path (anything without
+     * {@code ://}); {@code null} for web URLs and for values that are not a valid path.
+     */
+    static Path localFile(String url) {
+        if (url == null || url.isEmpty() || url.equalsIgnoreCase("off")) return null;
+        try {
+            if (url.regionMatches(true, 0, "file:", 0, 5)) return Path.of(URI.create(url));
+            return url.contains("://") ? null : Path.of(url);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String readLocal(Path path) throws IOException {
+        try (InputStream in = Files.newInputStream(path)) {
+            byte[] bytes = in.readNBytes(MAX_BYTES + 1);
+            if (bytes.length > MAX_BYTES) throw new IOException("file larger than 1 MiB");
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
     }
 
     private static void finish(Result value) {
@@ -131,7 +210,7 @@ public final class UpdateChecker {
                 if (response.statusCode() != 200) return Result.of(Status.UNREACHABLE, "HTTP " + response.statusCode());
                 byte[] bytes = body.readNBytes(MAX_BYTES + 1);
                 if (bytes.length > MAX_BYTES) return Result.of(Status.INVALID_DATA, "response larger than 1 MiB");
-                return evaluate(new String(bytes, StandardCharsets.UTF_8), PROJECT_ID, LOADER, minecraft, installed);
+                return read(new String(bytes, StandardCharsets.UTF_8), minecraft, installed);
             } catch (IOException e) {
                 return Result.of(Status.UNREACHABLE, e.toString());
             }
@@ -175,6 +254,29 @@ public final class UpdateChecker {
         return new Result(status, latest.trim(), page, changelog(string(entry, "changelog")), "installed " + installed);
     }
 
+    /**
+     * The global menu message of a project:
+     * {@code mods.<projectId> = {"message": "…", "showMessage": true, …}}. Only a non-empty text with
+     * {@code showMessage} exactly {@code true} counts; the text is cleaned like the changelog
+     * (plain text, one line) and cut off after {@link #MAX_MESSAGE} characters. Everything else,
+     * including invalid JSON, gives {@code null}. Independent of the version entries, so the message
+     * is also shown when the installed version is current or not listed.
+     */
+    public static String message(String json, String projectId) {
+        try {
+            JsonElement parsed = JsonParser.parseString(json);
+            if (!parsed.isJsonObject()) return null;
+            JsonObject mods = object(parsed.getAsJsonObject(), "mods");
+            JsonObject project = mods == null ? null : object(mods, projectId);
+            if (project == null) return null;
+            JsonElement show = project.get("showMessage");
+            if (show == null || !show.isJsonPrimitive() || !show.getAsJsonPrimitive().isBoolean() || !show.getAsBoolean()) return null;
+            return plainText(string(project, "message"), MAX_MESSAGE);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static List<String> minecraftKeys(String minecraft) {
         List<String> keys = new ArrayList<>();
         if (minecraft == null) return keys;
@@ -203,17 +305,42 @@ public final class UpdateChecker {
      * {@code null} when missing or empty, so the chat shows only the usual update hint.
      */
     static String changelog(String text) {
+        return plainText(text, MAX_CHANGELOG);
+    }
+
+    /**
+     * Works on code points, not UTF-16 units, so emoji outside the Basic Multilingual Plane (🩴) are
+     * never split into a lone surrogate: neither by a formatting code in front of them nor by the
+     * cut-off. {@code max} counts code points. Lone surrogates in the input are dropped.
+     */
+    private static String plainText(String text, int max) {
         if (text == null) return null;
         StringBuilder out = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '\u00a7') { i++; continue; } // formatting code and its argument
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            if (c == '\u00a7') { // formatting code and its argument
+                if (i < text.length()) i += Character.charCount(text.codePointAt(i));
+                continue;
+            }
             if (c == '\n' || c == '\r' || c == '\t') out.append(' ');
-            else if (!Character.isISOControl(c)) out.append(c);
+            else if (!Character.isISOControl(c) && Character.getType(c) != Character.SURROGATE && !emojiJoiner(c)) out.appendCodePoint(c);
         }
         String value = out.toString().replaceAll(" {2,}", " ").trim();
         if (value.isEmpty()) return null;
-        return value.length() > MAX_CHANGELOG ? value.substring(0, MAX_CHANGELOG - 1).trim() + "…" : value;
+        if (value.codePointCount(0, value.length()) <= max) return value;
+        return value.substring(0, value.offsetByCodePoints(0, max - 1)).trim() + "…";
+    }
+
+    /**
+     * Invisible helpers inside emoji that Minecraft's font draws as boxes ("VS16", "ZWJ"):
+     * format characters (zero-width joiner, tag characters of flags, …), variation selectors and
+     * skin-tone modifiers. Without them a sequence such as 👨‍💻 shows its parts side by side.
+     */
+    private static boolean emojiJoiner(int c) {
+        return Character.getType(c) == Character.FORMAT
+            || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0100 && c <= 0xE01EF)
+            || (c >= 0x1F3FB && c <= 0x1F3FF);
     }
 
     /** The JSON's download page if it is a plain http(s) link, otherwise the CurseForge project page. */
@@ -308,6 +435,13 @@ public final class UpdateChecker {
     public static Component lastMessage() { return lastMessage; }
     /** Changelog line shown below it this session, or {@code null} (none, or empty in the JSON). */
     public static Component lastChangelog() { return lastChangelog; }
+    /**
+     * Message for the Better X-Ray menu, or {@code null}: none in the JSON, {@code showMessage} not
+     * {@code true}, not read yet, or the update check is switched off.
+     */
+    public static String menuMessage() {
+        return dev.betterxray.config.XRayConfigManager.get().updateCheckEnabled ? message : null;
+    }
     /** Latest check result, or {@code null} while running or before the first singleplayer world. */
     public static Result result() { return result; }
 
@@ -318,5 +452,6 @@ public final class UpdateChecker {
         result = null;
         lastMessage = null;
         lastChangelog = null;
+        message = null;
     }
 }

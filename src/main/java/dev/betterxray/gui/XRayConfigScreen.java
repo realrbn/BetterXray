@@ -7,11 +7,15 @@ import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.XRayRenderController;
 import dev.betterxray.render.XRayState;
+import dev.betterxray.update.UpdateChecker;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import java.util.List;
+import java.util.Objects;
 import static dev.betterxray.gui.Labels.state;
 
 /**
@@ -28,6 +32,9 @@ import static dev.betterxray.gui.Labels.state;
  *   <li>otherwise the controls scroll between the fixed title and the fixed Done button.</li>
  * </ol>
  * When the panel fits it is centered as one compact block instead of spanning the full height.</p>
+ *
+ * <p>A message from update-check.json ({@link UpdateChecker#menuMessage()}) is shown in yellow
+ * between the title and the controls; the screen is rebuilt when it arrives or changes.</p>
  */
 public final class XRayConfigScreen extends Screen {
     private static final int SINGLE_COLUMN_MAX_WIDTH = 310;
@@ -37,12 +44,20 @@ public final class XRayConfigScreen extends Screen {
     private static final int DONE_MAX_WIDTH = 200;
     /** Free space kept above and below the panel before a denser layout is preferred. */
     private static final int COMFORT = 24;
+    /** Width and line limit of the update-check.json message under the title. */
+    private static final int MESSAGE_MAX_WIDTH = 2 * TWO_COLUMN_WIDTH + COLUMN_GAP;
+    private static final int MESSAGE_MAX_LINES = 5;
+    private static final int MESSAGE_COLOR = 0xffffe066;
 
     private final Screen parent;
     private final Button[] presetButtons = new Button[XRayConfig.PRESET_COUNT];
     private int titleY;
     /** Bounds of the controls, drawn as one glass card ({@link GlassTheme}); null without the theme. */
     private int[] card;
+    /** Message the current layout was built for, its wrapped lines and their top. */
+    private String message;
+    private List<FormattedCharSequence> messageLines = List.of();
+    private int messageY;
 
     public XRayConfigScreen(Screen parent) { super(Component.translatable("screen.betterxray.title")); this.parent = parent; }
     private static Component hideMobsLabel(XRayConfig.HideMobs mode) {
@@ -51,6 +66,11 @@ public final class XRayConfigScreen extends Screen {
 
     @Override protected void init() {
         card = null;
+        UpdateChecker.menuOpened(minecraft);
+        message = UpdateChecker.menuMessage();
+        messageLines = message == null ? List.of()
+            : font.split(Component.literal(message), Math.max(40, Math.min(MESSAGE_MAX_WIDTH, width - 2 * GuiLayout.MARGIN)));
+        if (messageLines.size() > MESSAGE_MAX_LINES) messageLines = messageLines.subList(0, MESSAGE_MAX_LINES);
         int available = width - 2 * GuiLayout.MARGIN;
         boolean twoColumns = 2 * TWO_COLUMN_WIDTH + COLUMN_GAP <= available;
         int singleWidth = Math.min(SINGLE_COLUMN_MAX_WIDTH, available);
@@ -69,15 +89,22 @@ public final class XRayConfigScreen extends Screen {
         placeScrolling(scrollTwoColumns, scrollTwoColumns ? TWO_COLUMN_WIDTH : Math.min(SINGLE_COLUMN_MAX_WIDTH, scrollAvailable));
     }
 
+    /** Height of the message lines plus the gap below them; 0 without a message. */
+    private int messageHeight(GuiLayout m) {
+        // + 6: the glass card reaches 6 px above the controls (setCard).
+        return messageLines.isEmpty() ? 0 : messageLines.size() * font.lineHeight + m.titleGap + 6;
+    }
+
     /** Places title, controls, note and Done as one centered block if it fits; returns false otherwise. */
     private boolean tryPlace(boolean twoColumns, int columnWidth, GuiLayout m, boolean withNote, int comfort) {
         GuiLayout.Panel content = buildContent(twoColumns, columnWidth, m, false);
         int noteHeight = withNote ? font.lineHeight + m.labelGap + 2 : 0;
-        int total = font.lineHeight + m.titleGap + content.getHeight() + m.sectionGap + noteHeight + GuiLayout.BUTTON_HEIGHT;
+        int total = font.lineHeight + m.titleGap + messageHeight(m) + content.getHeight() + m.sectionGap + noteHeight + GuiLayout.BUTTON_HEIGHT;
         if (total + 2 * Math.max(m.edge, comfort) > height) return false;
 
         titleY = Math.max(m.edge, (height - total) / 2);
-        int y = titleY + font.lineHeight + m.titleGap;
+        messageY = titleY + font.lineHeight + m.titleGap;
+        int y = messageY + messageHeight(m);
         content.setPosition((width - content.getWidth()) / 2, y);
         content.visitWidgets(this::addRenderableWidget);
         setCard(content.getX(), y, content.getWidth(), content.getHeight());
@@ -94,7 +121,8 @@ public final class XRayConfigScreen extends Screen {
     private void placeScrolling(boolean twoColumns, int columnWidth) {
         GuiLayout m = GuiLayout.COMPACT;
         titleY = m.edge;
-        int top = titleY + font.lineHeight + m.titleGap;
+        messageY = titleY + font.lineHeight + m.titleGap;
+        int top = messageY + messageHeight(m);
         int doneY = height - m.edge - GuiLayout.BUTTON_HEIGHT;
         int viewport = Math.max(GuiLayout.BUTTON_HEIGHT, doneY - m.sectionGap - top);
         GuiLayout.Panel content = buildContent(twoColumns, Math.max(40, columnWidth), m, true);
@@ -317,6 +345,13 @@ public final class XRayConfigScreen extends Screen {
         if (card != null) GlassTheme.card(g, card[0], card[1], card[2], card[3]);
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, title, width / 2, titleY);
+        for (int i = 0; i < messageLines.size(); i++)
+            g.centeredText(font, messageLines.get(i), width / 2, messageY + i * font.lineHeight, MESSAGE_COLOR);
+    }
+    /** Shows the message as soon as the check answers (or hides it when the check is switched off). */
+    @Override public void tick() {
+        super.tick();
+        if (!Objects.equals(message, UpdateChecker.menuMessage())) rebuildWidgets();
     }
     @Override public void onClose() { Mc.setScreen(minecraft, parent); }
     /** Publishes the display options whenever the screen goes away, also when replaced without onClose (disconnect, death). */

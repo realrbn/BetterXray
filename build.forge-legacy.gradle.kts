@@ -41,6 +41,11 @@ configurations.named("neoforgeValidationImplementation") { extendsFrom(configura
 configurations.named("neoforgeValidationCompileOnly") { extendsFrom(configurations.compileOnly.get()) }
 tasks.named<ProcessResources>("processNeoforgeValidationResources") { exclude("META-INF/neoforge.mods.toml") }
 
+// -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
+// GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
+val localUpdateCheck = (findProperty("updateCheck") as String?)
+    ?.let { if (it.isBlank()) rootProject.file("run/update-check.json") else rootProject.file(it) }?.absolutePath
+
 legacyForge {
     enable {
         forgeVersion = forgeArtifactVersion
@@ -54,6 +59,7 @@ legacyForge {
         }
         register("client") {
             client()
+            if (localUpdateCheck != null) systemProperty("betterxray.updateCheck.url", localUpdateCheck)
         }
         register("server") {
             server()
