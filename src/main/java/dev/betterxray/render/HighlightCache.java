@@ -132,7 +132,16 @@ public final class HighlightCache {
 
     /** Veins of the current index, rebuilt on ticks; empty while vein grouping is off. */
     private static List<Vein> veins = List.of();
+    /** Sections of each vein's blocks, parallel to {@link #veins}. */
+    private static List<long[]> veinSections = List.of();
     private static boolean veinsDirty;
+    /**
+     * Sections whose indexed blocks changed since the last vein build. Only veins near them are
+     * flooded again ({@link #rebuildVeins()}) unless {@link #veinsFull} asks for every vein.
+     */
+    private static final LongOpenHashSet dirtySections = new LongOpenHashSet();
+    /** The index was cleared or the vein kinds changed: the next build floods everything. */
+    private static boolean veinsFull = true;
     private static int ticksSinceVeins;
     /** While sections are still being scanned, veins are rebuilt at most this often. */
     private static final int VEIN_REBUILD_TICKS = 10;
@@ -205,8 +214,7 @@ public final class HighlightCache {
         loaded.clear();
         clearIndex();
         active = false;
-        veins = List.of();
-        veinsDirty = true;
+        clearVeins();
         maxTickNanos = 0;
         veinRebuilds = 0;
         lastVeinNanos = 0;
@@ -217,6 +225,7 @@ public final class HighlightCache {
     private static void clearIndex() {
         scanned.clear();
         positions.clear();
+        veinsFull = veinsDirty = true;
         dense.clear();
         total = 0;
         capped = false;
@@ -258,7 +267,7 @@ public final class HighlightCache {
             scanned.remove(section);
             dense.remove(section);
             queued.remove(section);
-            if (removeSection(section)) veinsDirty = true;
+            if (removeSection(section)) markVeins(section);
         }
     }
 
@@ -285,7 +294,7 @@ public final class HighlightCache {
             if (before != null) total--;
             if (found != null && found.isEmpty()) positions.remove(section);
         }
-        if (before != now) veinsDirty = true;
+        if (before != now) markVeins(section);
     }
 
     /** True if the position is currently indexed as highlighted (used by tests). */
@@ -369,7 +378,7 @@ public final class HighlightCache {
             if (!changed) {
                 // Same selection: only deepslate/stone pairs may have to split or join.
                 veinKinds = veinKinds(blocks);
-                veinsDirty = true;
+                veinsFull = veinsDirty = true;
                 veinsForced = true;
             }
         }
@@ -378,15 +387,14 @@ public final class HighlightCache {
             blocks = Set.copyOf(BlockSelection.resolve(configured, null));
             veinKinds = veinKinds(blocks);
             clearIndex();
-            veinsDirty = true;
+            veinsFull = veinsDirty = true;
             veinsForced = true;
         }
         boolean enabled = XRayConfigManager.get().highlightEnabled && !blocks.isEmpty();
         if (!enabled) {
             active = false;
             clearIndex();
-            veins = List.of();
-            veinsDirty = true;
+            clearVeins();
             veinsForced = true;
             return;
         }
@@ -409,8 +417,7 @@ public final class HighlightCache {
         lastTickNanos = System.nanoTime() - start;
         maxTickNanos = Math.max(maxTickNanos, lastTickNanos);
         if (!groupVeins()) {
-            veins = List.of();
-            veinsDirty = true;
+            clearVeins();
             veinsForced = true;
             return;
         }
@@ -418,7 +425,13 @@ public final class HighlightCache {
         int interval = pending.isEmpty() ? VEIN_MIN_REBUILD_TICKS : VEIN_REBUILD_TICKS;
         if (veinsDirty && (veinsForced || ticksSinceVeins >= interval)) {
             long veinStart = System.nanoTime();
-            veins = buildVeins();
+            if (veinsFull) buildAllVeins();
+            else {
+                rebuildVeins();
+                if (DebugMode.enabled()) checkIncrementalVeins();
+            }
+            dirtySections.clear();
+            veinsFull = false;
             lastVeinNanos = System.nanoTime() - veinStart;
             veinRebuilds++;
             veinsDirty = false;
@@ -462,33 +475,127 @@ public final class HighlightCache {
         return veinKinds.getOrDefault(block, block);
     }
 
-    /** Flood fill over all indexed positions, across chunk borders; neighbors share a face, edge or corner. */
-    private static List<Vein> buildVeins() {
-        Long2ObjectOpenHashMap<Block> all = new Long2ObjectOpenHashMap<>(indexedCount());
-        for (var found : positions.values()) all.putAll(found);
-        LongOpenHashSet visited = new LongOpenHashSet(all.size());
+    private static void markVeins(long section) {
+        veinsDirty = true;
+        dirtySections.add(section);
+    }
+
+    private static void clearVeins() {
+        veins = List.of();
+        veinSections = List.of();
+        dirtySections.clear();
+        veinsFull = veinsDirty = true;
+    }
+
+    /**
+     * Debug mode: the veins built incrementally match a build from scratch (order aside; the tracer
+     * target may differ between blocks equally close to the centroid).
+     */
+    private static void checkIncrementalVeins() {
+        record Shape(Block block, int count, AABB bounds) {}
+        List<Vein> incremental = veins;
+        List<long[]> incrementalSections = veinSections;
+        buildAllVeins();
+        Map<Shape, Integer> expected = new HashMap<>();
+        for (Vein vein : veins) expected.merge(new Shape(vein.block(), vein.count(), vein.bounds()), 1, Integer::sum);
+        for (Vein vein : incremental) expected.merge(new Shape(vein.block(), vein.count(), vein.bounds()), -1, Integer::sum);
+        expected.values().removeIf(n -> n == 0);
+        if (!expected.isEmpty())
+            DebugMode.violation("highlight.incremental_veins", expected.size() + " veins differ from a full build ("
+                + incremental.size() + " incremental, " + veins.size() + " full)");
+        veins = incremental;
+        veinSections = incrementalSections;
+    }
+
+    /** Every vein from scratch: a flood fill over all indexed positions. */
+    private static void buildAllVeins() {
+        List<Vein> built = new ArrayList<>();
+        List<long[]> sections = new ArrayList<>();
+        flood(positions.keySet(), new LongOpenHashSet(indexedCount()), built, sections);
+        veins = List.copyOf(built);
+        veinSections = sections;
+    }
+
+    /**
+     * Only the veins the changed sections can affect. A block connects to blocks at most one block
+     * away, so a change can only touch veins with a block in a changed section or a neighbor of
+     * one. Those veins are flooded again, together with every other vein that shares a section
+     * with them (the flood starts from whole sections). Any other vein keeps its blocks and their
+     * neighbors, so it stays as it is and the flood never reaches it.
+     */
+    private static void rebuildVeins() {
+        LongOpenHashSet seeds = new LongOpenHashSet();
+        for (LongIterator it = dirtySections.iterator(); it.hasNext(); ) {
+            long section = it.nextLong();
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+                seeds.add(SectionPos.offset(section, dx, dy, dz));
+        }
+        boolean[] dropped = new boolean[veins.size()];
+        for (boolean grew = true; grew; ) {
+            grew = false;
+            for (int i = 0; i < dropped.length; i++) {
+                if (dropped[i]) continue;
+                long[] sections = veinSections.get(i);
+                boolean touches = false;
+                for (long section : sections) if (seeds.contains(section)) { touches = true; break; }
+                if (!touches) continue;
+                dropped[i] = true;
+                for (long section : sections) grew |= seeds.add(section);
+            }
+        }
+        List<Vein> built = new ArrayList<>();
+        List<long[]> sections = new ArrayList<>();
+        for (int i = 0; i < dropped.length; i++) {
+            if (dropped[i]) continue;
+            built.add(veins.get(i));
+            sections.add(veinSections.get(i));
+        }
+        flood(seeds, new LongOpenHashSet(), built, sections);
+        veins = List.copyOf(built);
+        veinSections = sections;
+    }
+
+    /**
+     * Flood fill from every indexed block of the {@code from} sections not visited yet, across
+     * chunk borders; neighbors share a face, edge or corner. Adds each vein and its sections.
+     */
+    private static void flood(LongSet from, LongOpenHashSet visited, List<Vein> out, List<long[]> outSections) {
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         LongArrayList members = new LongArrayList();
-        List<Vein> result = new ArrayList<>();
-        for (var entry : Long2ObjectMaps.fastIterable(all)) {
-            long first = entry.getLongKey();
-            if (!visited.add(first)) continue;
-            Block kind = veinKind(entry.getValue());
-            members.clear();
-            queue.enqueue(first);
-            while (!queue.isEmpty()) {
-                long packed = queue.dequeueLong();
-                members.add(packed);
-                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    long next = BlockPos.offset(packed, dx, dy, dz);
-                    Block block = all.get(next);
-                    if (block != null && veinKind(block) == kind && visited.add(next)) queue.enqueue(next);
+        LongOpenHashSet memberSections = new LongOpenHashSet();
+        for (LongIterator sections = from.iterator(); sections.hasNext(); ) {
+            Long2ObjectMap<Block> found = positions.get(sections.nextLong());
+            if (found == null) continue;
+            for (var entry : Long2ObjectMaps.fastIterable(found)) {
+                long first = entry.getLongKey();
+                if (!visited.add(first)) continue;
+                Block kind = veinKind(entry.getValue());
+                members.clear();
+                memberSections.clear();
+                queue.enqueue(first);
+                // Neighbors are mostly in the section of the previous lookup: fetch a section's map once.
+                long lastSection = Long.MIN_VALUE;
+                Long2ObjectMap<Block> lastFound = null;
+                while (!queue.isEmpty()) {
+                    long packed = queue.dequeueLong();
+                    members.add(packed);
+                    memberSections.add(SectionPos.blockToSection(packed));
+                    for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        long next = BlockPos.offset(packed, dx, dy, dz);
+                        long section = SectionPos.blockToSection(next);
+                        if (section != lastSection) {
+                            lastSection = section;
+                            lastFound = positions.get(section);
+                        }
+                        Block block = lastFound == null ? null : lastFound.get(next);
+                        if (block != null && veinKind(block) == kind && visited.add(next)) queue.enqueue(next);
+                    }
                 }
+                out.add(vein(kind, members));
+                outSections.add(memberSections.toLongArray());
             }
-            result.add(vein(kind, members));
         }
-        return List.copyOf(result);
     }
 
     private static Vein vein(Block kind, LongArrayList members) {
@@ -563,7 +670,7 @@ public final class HighlightCache {
             if (inIndexedArea(section, 1, 2 * SCAN_MARGIN)) continue;
             it.remove();
             dense.remove(section);
-            if (removeSection(section)) veinsDirty = true;
+            if (removeSection(section)) markVeins(section);
         }
         pending.clear();
         queued.clear();
@@ -655,7 +762,7 @@ public final class HighlightCache {
         }
         var before = found == null ? positions.remove(section) : positions.put(section, found);
         total = kept + (found == null ? 0 : found.size());
-        if (found != null || before != null) veinsDirty = true;
+        if (found != null || before != null) markVeins(section);
     }
 
     /** Receives what one frame draws; the backends differ per Minecraft generation (also used by {@link StructureFinder}). */
