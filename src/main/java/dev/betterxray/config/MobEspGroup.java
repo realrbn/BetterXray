@@ -84,9 +84,4 @@ public enum MobEspGroup {
             default -> OTHER;
         };
     }
-
-    public static MobEspGroup byId(String id) {
-        for (MobEspGroup group : values()) if (group.id.equals(id)) return group;
-        return null;
-    }
 }

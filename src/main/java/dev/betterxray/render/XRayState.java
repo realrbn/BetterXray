@@ -94,7 +94,6 @@ public final class XRayState {
         return face == null || !selected(level.getBlockState(pos.relative(face)));
     }
     /** Opacity 0%: unselected terrain is not emitted at all instead of drawn fully transparent. */
-    public static float opacity() { return current.opacity(); }
     public static boolean hideTerrain() { return enabled() && (noFaintTerrain() || (current.opacity() <= 0f && !wireframe())); }
     /**
      * Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4 with vanilla meshing, an

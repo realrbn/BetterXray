@@ -39,13 +39,14 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class MobEspRenderer {
     private MobEspRenderer() {}
 
-    private record TypeInfo(String id, MobEspGroup group) {}
+    private record TypeInfo(String id, MobEspGroup group, boolean marker) {}
     /** Registry ID and group per type, so extraction does not build ID strings every frame. */
     private static final Map<EntityType<?>, TypeInfo> TYPES = new ConcurrentHashMap<>();
 
@@ -53,7 +54,7 @@ public final class MobEspRenderer {
         return TYPES.computeIfAbsent(type, t -> {
             String id = BuiltInRegistries.ENTITY_TYPE.getKey(t).toString();
             MobEspGroup group = isMobType(t) ? MobEspGroup.of(id, t.getCategory().name()) : MobEspGroup.OBJECTS;
-            return new TypeInfo(id, group);
+            return new TypeInfo(id, group, id.equals("minecraft:marker"));
         });
     }
 
@@ -96,7 +97,33 @@ public final class MobEspRenderer {
      */
     public static XRayConfig.ResolvedEsp settings(Entity entity) {
         if (entity instanceof LocalPlayer) return null;
-        return settings(entity, Minecraft.getInstance().getCameraEntity());
+        if (frameThread != Thread.currentThread()) return settings(entity, Minecraft.getInstance().getCameraEntity());
+        var cached = frameSettings.get(entity);
+        if (cached == null) {
+            cached = settings(entity, Minecraft.getInstance().getCameraEntity());
+            frameSettings.put(entity, cached == null ? NO_ESP : cached);
+        }
+        return cached == NO_ESP ? null : cached;
+    }
+
+    /**
+     * Per-frame memo of {@link #settings(Entity)}: the visibility check, the extraction, the
+     * Entity Culling release and the tracers ask for every entity several times per frame. Only
+     * active on the thread that opened it, between {@link #beginFrame()} and {@link #endFrame()}
+     * around the entity extraction, during which neither the config nor the camera changes.
+     */
+    private static final Reference2ObjectOpenHashMap<Entity, XRayConfig.ResolvedEsp> frameSettings = new Reference2ObjectOpenHashMap<>();
+    private static final XRayConfig.ResolvedEsp NO_ESP = new XRayConfig.ResolvedEsp(XRayConfig.EspStyle.OUTLINE, 0, false);
+    private static Thread frameThread;
+
+    public static void beginFrame() {
+        frameSettings.clear();
+        frameThread = Thread.currentThread();
+    }
+
+    public static void endFrame() {
+        frameThread = null;
+        frameSettings.clear();
     }
 
     /**
@@ -107,14 +134,20 @@ public final class MobEspRenderer {
     public static XRayConfig.ResolvedEsp settings(Entity entity, Entity camera) {
         var config = XRayConfigManager.get();
         if (!config.mobEspEnabled || entity.isRemoved()) return null;
-        if (entity instanceof Player player && player.isSpectator()) return null;
         TypeInfo info = info(entity.getType());
-        if (info.id().equals("minecraft:marker")) return null;
+        if (info.marker()) return null;
+        if (entity instanceof Player player && player.isSpectator()) return null;
         if (camera != null) {
-            if (camera == entity || entity.hasIndirectPassenger(camera)) return null;
-            if (config.mobEspRangeBlocks > 0
-                && !config.inEspRange(camera.getEyePosition().distanceToSqr(entity.getBoundingBox().getCenter())))
-                return null;
+            if (camera == entity) return null;
+            if (config.mobEspRangeBlocks > 0) {
+                // Camera eyes to the bounding box center, without allocating Vec3s.
+                AABB box = entity.getBoundingBox();
+                double dx = (box.minX + box.maxX) * 0.5 - camera.getX();
+                double dy = (box.minY + box.maxY) * 0.5 - camera.getEyeY();
+                double dz = (box.minZ + box.maxZ) * 0.5 - camera.getZ();
+                if (!config.inEspRange(dx * dx + dy * dy + dz * dz)) return null;
+            }
+            if (entity.hasIndirectPassenger(camera)) return null;
         }
         if (entity instanceof ItemEntity item) return config.resolveItemEsp(itemId(item.getItem().getItem()));
         return config.resolveEsp(info.id(), info.group());

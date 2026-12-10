@@ -321,5 +321,7 @@ public final class XRayConfigScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, title, width / 2, titleY);
     }
-    @Override public void onClose() { XRayRenderController.apply(); Mc.setScreen(minecraft, parent); }
+    @Override public void onClose() { Mc.setScreen(minecraft, parent); }
+    /** Publishes the display options whenever the screen goes away, also when replaced without onClose (disconnect, death). */
+    @Override public void removed() { XRayRenderController.apply(); }
 }

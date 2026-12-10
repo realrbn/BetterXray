@@ -262,8 +262,9 @@ public final class XRayClient {
             RendererCompatibility.refresh();
             XRayConfigManager.get().enabled = !XRayConfigManager.get().enabled;
             XRayRenderController.apply();
-            if (client.player != null) Mc.overlay(client, Component.literal(
-                XRayState.supported() ? "X-Ray: " + (XRayState.get().enabled() ? "ON" : "OFF") : "X-Ray unavailable with this renderer / shader pack"));
+            if (client.player != null) Mc.overlay(client, XRayState.supported()
+                ? Component.translatable("message.betterxray.xray", Component.translatable(XRayState.get().enabled() ? "options.on" : "options.off"))
+                : Component.translatable("message.betterxray.unavailable"));
         }
         while (fullbrightKey.consumeClick()) {
             // Keyboard presses are handled at the input event so L remains reliable
@@ -394,7 +395,7 @@ public final class XRayClient {
         XRayRenderController.apply();
         if (client.player != null) Mc.overlay(client, XRayState.supported()
             ? Component.translatable("message.betterxray.cave_find", Component.translatable(config.caveFind ? "options.on" : "options.off"))
-            : Component.literal("X-Ray unavailable with this renderer / shader pack"));
+            : Component.translatable("message.betterxray.unavailable"));
     }
 
     /**

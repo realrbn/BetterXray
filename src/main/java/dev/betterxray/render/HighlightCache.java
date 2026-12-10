@@ -66,6 +66,11 @@ public final class HighlightCache {
     private static final LongSet scanned = new LongOpenHashSet();
     /** Highlighted positions per scanned section that contains any, with the block found there. */
     private static final Long2ObjectMap<Long2ObjectMap<Block>> positions = new Long2ObjectOpenHashMap<>();
+    /**
+     * Scanned sections left out for exceeding {@link #MAX_PER_SECTION}; block changes there are
+     * ignored so a later change does not index part of a section the scan dropped as a whole.
+     */
+    private static final LongSet dense = new LongOpenHashSet();
     /** Sections still to scan, nearest first. An entry no longer in {@link #queued} was dropped and is skipped. */
     private static final LongArrayFIFOQueue pending = new LongArrayFIFOQueue();
     private static final LongSet queued = new LongOpenHashSet();
@@ -212,6 +217,7 @@ public final class HighlightCache {
     private static void clearIndex() {
         scanned.clear();
         positions.clear();
+        dense.clear();
         total = 0;
         capped = false;
         pending.clear();
@@ -250,6 +256,7 @@ public final class HighlightCache {
         for (int y = minSection(), top = maxSection(); y <= top; y++) {
             long section = SectionPos.asLong(chunkX, y, chunkZ);
             scanned.remove(section);
+            dense.remove(section);
             queued.remove(section);
             if (removeSection(section)) veinsDirty = true;
         }
@@ -259,7 +266,7 @@ public final class HighlightCache {
         if (world != level) return;
         long section = sectionKey(pos);
         // Outside the indexed area, or a pending scan will pick up the change.
-        if (!scanned.contains(section)) return;
+        if (!scanned.contains(section) || dense.contains(section)) return;
         long packed = pos.asLong();
         Block block = level.getBlockState(pos).getBlock();
         Block now = blocks.contains(block) ? block : null;
@@ -555,6 +562,7 @@ public final class HighlightCache {
             long section = it.nextLong();
             if (inIndexedArea(section, 1, 2 * SCAN_MARGIN)) continue;
             it.remove();
+            dense.remove(section);
             if (removeSection(section)) veinsDirty = true;
         }
         pending.clear();
@@ -638,7 +646,10 @@ public final class HighlightCache {
         }
         var previous = positions.get(section);
         int kept = total - (previous == null ? 0 : previous.size());
-        if (found != null && (found.size() > MAX_PER_SECTION || kept + found.size() > MAX_TOTAL)) {
+        boolean tooDense = found != null && found.size() > MAX_PER_SECTION;
+        if (tooDense) dense.add(section);
+        else dense.remove(section);
+        if (found != null && (tooDense || kept + found.size() > MAX_TOTAL)) {
             capped = true;
             found = null;
         }

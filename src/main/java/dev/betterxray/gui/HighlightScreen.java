@@ -148,7 +148,6 @@ public final class HighlightScreen extends Screen {
                 @Override protected void applyValue() {
                     int component = (int)Math.round(this.value * 255);
                     config.highlightColor = (config.highlightColor & ~(255 << shift)) | (component << shift);
-                    XRayConfigManager.save();
                 }
             };
         }
@@ -241,7 +240,9 @@ public final class HighlightScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, title, width / 2, titleY);
     }
-    @Override public void onClose() { XRayConfigManager.save(); Mc.setScreen(minecraft, parent); }
+    @Override public void onClose() { Mc.setScreen(minecraft, parent); }
+    /** Saves the slider values here, once, also when the screen is replaced without onClose. */
+    @Override public void removed() { XRayConfigManager.save(); }
 
     /** "Highlight Color #RRGGBB", drawn centered in the current highlight color; updates live. */
     private final class ColorLabel extends AbstractWidget {

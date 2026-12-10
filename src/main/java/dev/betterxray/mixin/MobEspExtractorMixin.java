@@ -29,6 +29,18 @@ public abstract class MobEspExtractorMixin {
         return original.call(entity, partialTick);
     }
 
+    // Opens the per-frame ESP memo for the whole entity pass (visibility, extraction, tracers).
+    @WrapMethod(method = "extractVisibleEntities")
+    private void betterxray$espFrame(Camera camera, Frustum frustum, DeltaTracker deltaTracker,
+                                     LevelRenderState output, Operation<Void> original) {
+        MobEspRenderer.beginFrame();
+        try {
+            original.call(camera, frustum, deltaTracker, output);
+        } finally {
+            MobEspRenderer.endFrame();
+        }
+    }
+
     @Inject(method = "extractEntity", at = @At("RETURN"))
     private void betterxray$extractEsp(Entity entity, float partialTick, CallbackInfoReturnable<EntityRenderState> cir) {
         MobEspRenderer.extract(entity, cir.getReturnValue());
@@ -66,9 +78,12 @@ import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.compat.EntityCullingCompat;
 import dev.betterxray.render.MobEspRenderer;
 import dev.betterxray.render.XRayState;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -85,6 +100,18 @@ public abstract class MobEspExtractorMixin {
     private EntityRenderState betterxray$keepVisible(Entity entity, float partialTick, Operation<EntityRenderState> original) {
         if (EntityCullingCompat.active()) EntityCullingCompat.keepVisible(entity, MobEspRenderer.settings(entity) != null);
         return original.call(entity, partialTick);
+    }
+
+    // Opens the per-frame ESP memo for the whole entity pass (visibility, extraction, tracers).
+    @WrapMethod(method = "extractVisibleEntities")
+    private void betterxray$espFrame(Camera camera, Frustum frustum, DeltaTracker deltaTracker,
+                                     LevelRenderState output, Operation<Void> original) {
+        MobEspRenderer.beginFrame();
+        try {
+            original.call(camera, frustum, deltaTracker, output);
+        } finally {
+            MobEspRenderer.endFrame();
+        }
     }
 
     @Inject(method = "extractEntity", at = @At("RETURN"))

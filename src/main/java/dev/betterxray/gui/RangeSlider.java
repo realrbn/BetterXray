@@ -73,9 +73,9 @@ final class RangeSlider extends AbstractSliderButton {
     }
 
     *///?}
+    /** Updates the config only; the screen saves it once when it is removed, not per drag event. */
     @Override protected void applyValue() {
         apply.accept(selectedBlocks());
-        XRayConfigManager.save();
     }
 
     /** Highlight range from 8 blocks up to just below the render distance, then "Render Distance". */

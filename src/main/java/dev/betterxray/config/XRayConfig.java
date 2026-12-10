@@ -183,8 +183,20 @@ public final class XRayConfig {
 
     /** Effective ESP of a dropped item: its own overrides on top of the item entity, or {@code null} when off. */
     public ResolvedEsp resolveItemEsp(String itemId) {
-        if (!itemEspEnabled(itemId)) return null;
-        return new ResolvedEsp(itemEspStyle(itemId), itemEspColor(itemId), itemEspTracer(itemId));
+        // Same cascade as the itemEsp* getters (item, then item entity, then Objects group), with one lookup per level.
+        MobEspSettings own = itemEsp == null ? null : itemEsp.get(itemId);
+        MobEspSettings entity = mobEsp == null ? null : mobEsp.get(ITEM_ENTITY);
+        MobEspGroupSettings group = espGroup(MobEspGroup.OBJECTS);
+        boolean enabled = own != null && own.enabled != null ? own.enabled
+            : entity != null && entity.enabled != null ? entity.enabled : group.enabled;
+        if (!enabled) return null;
+        EspStyle style = own != null && own.style != null ? own.style
+            : entity != null && entity.style != null ? entity.style : group.style;
+        int color = own != null && own.color != null ? own.color
+            : entity != null && entity.color != null ? entity.color : group.color;
+        boolean tracer = own != null && own.tracer != null ? own.tracer
+            : entity != null && entity.tracer != null ? entity.tracer : group.tracer;
+        return new ResolvedEsp(style == null ? EspStyle.OUTLINE : style, color | 0xff000000, tracer);
     }
 
     public boolean itemEspEnabled(String itemId) {

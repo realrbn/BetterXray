@@ -182,7 +182,8 @@ public final class MobEspScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, title, width / 2, titleY);
     }
-    @Override public void onClose() { XRayConfigManager.save(); Mc.setScreen(minecraft, parent); }
+    @Override public void onClose() { Mc.setScreen(minecraft, parent); }
+    @Override public void removed() { XRayConfigManager.save(); }
 
     /** Row hints are wrapped so they never run off narrow screens. */
     private void tooltip(GuiGraphicsExtractor g, Component text, int mx, int my) {

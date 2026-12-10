@@ -282,7 +282,7 @@ public final class MobEspSettingsScreen extends Screen {
                     setMessage(Component.translatable("option.betterxray.color." + index, (int)Math.round(value * 255)));
                 }
                 @Override protected void applyValue() {
-                    setColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
+                    putColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
                     if (colorButton != null) colorButton.setMessage(colorLabel());
                     if (groupColorButton != null) groupColorButton.active = !inheritsColor();
                 }
@@ -367,9 +367,13 @@ public final class MobEspSettingsScreen extends Screen {
     }
 
     private void setColor(int color) {
+        putColor(color);
+        changed();
+    }
+    /** Without saving, for the sliders; {@link #removed()} saves. */
+    private void putColor(int color) {
         if (id == null) groupSettings().color = color | 0xff000000;
         else own().color = color | 0xff000000;
-        changed();
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
@@ -378,5 +382,6 @@ public final class MobEspSettingsScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, Component.literal(font.plainSubstrByWidth(title.getString(), Math.max(0, width - 16))), width / 2, titleY);
     }
-    @Override public void onClose() { XRayConfigManager.save(); Mc.setScreen(minecraft, parent); }
+    @Override public void onClose() { Mc.setScreen(minecraft, parent); }
+    @Override public void removed() { changed(); }
 }
