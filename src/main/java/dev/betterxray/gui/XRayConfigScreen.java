@@ -323,5 +323,9 @@ public final class XRayConfigScreen extends Screen {
     }
     @Override public void onClose() { Mc.setScreen(minecraft, parent); }
     /** Publishes the display options whenever the screen goes away, also when replaced without onClose (disconnect, death). */
-    @Override public void removed() { XRayRenderController.apply(); }
+    @Override public void removed() {
+        // Like the hotkeys and commands: check the renderer / shader pack before publishing.
+        RendererCompatibility.refresh();
+        XRayRenderController.apply();
+    }
 }

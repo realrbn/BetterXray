@@ -200,6 +200,15 @@ public final class MobEspScreen extends Screen {
     public final class MobList extends SelectionList<MobList.Row> {
         private final Map<MobEspGroup, GroupRow> groups = new EnumMap<>(MobEspGroup.class);
         private final int toggleWidth;
+        /** Enabled items below the dropped-item row, or -1 to count again (after a toggle in this list). */
+        private int enabledItems = -1;
+
+        /** A row was switched: save, count the items again and refresh the enabled filter. */
+        private void rowChanged() {
+            XRayConfigManager.save();
+            enabledItems = -1;
+            if (enabledOnly) filter(query);
+        }
 
         MobList(Minecraft client, int width, int height, int top, int rowHeight) {
             super(client, width, height, top, rowHeight);
@@ -210,11 +219,11 @@ public final class MobEspScreen extends Screen {
                 groups.computeIfAbsent(group, GroupRow::new).mobs.add(new MobRow(type, group));
             }
             for (GroupRow group : groups.values())
-                group.mobs.sort(Comparator.comparing(row -> row.name.getString().toLowerCase(Locale.ROOT)));
+                group.mobs.sort(Comparator.comparing(row -> row.searchName));
             MobRow itemEntity = itemEntityRow();
             if (itemEntity != null) {
                 for (Item item : BuiltInRegistries.ITEM) if (item != Items.AIR) itemEntity.items.add(new ItemRow(item));
-                itemEntity.items.sort(Comparator.comparing(row -> row.name.getString().toLowerCase(Locale.ROOT)));
+                itemEntity.items.sort(Comparator.comparing(row -> row.searchName));
             }
         }
 
@@ -310,8 +319,7 @@ public final class MobEspScreen extends Screen {
             @Override void toggle() {
                 var setting = settings();
                 setting.enabled = !setting.enabled;
-                XRayConfigManager.save();
-                if (enabledOnly) filter(query);
+                rowChanged();
             }
             @Override void open() {
                 scroll = GuiLayout.scrollAmount(MobList.this);
@@ -382,25 +390,36 @@ public final class MobEspScreen extends Screen {
             private final MobEspGroup group;
             final String id;
             final Component name;
+            /** Lower-case display name, computed once for sorting and searching. */
+            final String searchName;
             /** Item rows below the dropped-item row; empty for every other mob. */
             final List<ItemRow> items = new ArrayList<>();
 
             MobRow(EntityType<?> type, MobEspGroup group) {
                 this.type = type;
                 this.group = group;
-                id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+                id = MobEspRenderer.id(type);
                 name = type.getDescription();
+                searchName = name.getString().toLowerCase(Locale.ROOT);
             }
 
             public String id() { return id; }
             public MobEspGroup group() { return group; }
             public boolean enabled() { return XRayConfigManager.get().espEnabled(id, group); }
             private boolean customized() { var own = XRayConfigManager.get().mobEsp.get(id); return own != null && !own.isEmpty(); }
-            boolean matches(String needle) { return id.contains(needle) || name.getString().toLowerCase(Locale.ROOT).contains(needle); }
+            boolean matches(String needle) { return id.contains(needle) || searchName.contains(needle); }
 
             public boolean hasItems() { return !items.isEmpty(); }
             public List<ItemRow> items() { return Collections.unmodifiableList(items); }
-            int enabledItems() { int n = 0; for (ItemRow row : items) if (row.enabled()) n++; return n; }
+            /** Drawn every frame: counted once and again only after a toggle in this list (rowChanged). */
+            int enabledItems() {
+                if (enabledItems < 0) {
+                    int n = 0;
+                    for (ItemRow row : items) if (row.enabled()) n++;
+                    enabledItems = n;
+                }
+                return enabledItems;
+            }
 
             /**
              * Items listed below this row in the mob view: only those found by their own name or ID,
@@ -436,8 +455,7 @@ public final class MobEspScreen extends Screen {
                 var own = config.mobEsp.computeIfAbsent(id, ignored -> new XRayConfig.MobEspSettings());
                 own.enabled = target == config.espGroup(group).enabled ? null : target;
                 if (own.isEmpty()) config.mobEsp.remove(id);
-                XRayConfigManager.save();
-                if (enabledOnly) filter(query);
+                rowChanged();
             }
             @Override void open() {
                 scroll = GuiLayout.scrollAmount(MobList.this);
@@ -493,12 +511,15 @@ public final class MobEspScreen extends Screen {
             private final Item item;
             final String id;
             final Component name;
+            /** Lower-case display name, computed once for sorting and searching. */
+            final String searchName;
             private ItemStack icon;
 
             ItemRow(Item item) {
                 this.item = item;
                 id = MobEspRenderer.itemId(item);
                 name = Component.translatable(item.getDescriptionId());
+                searchName = name.getString().toLowerCase(Locale.ROOT);
             }
 
             public String id() { return id; }
@@ -506,7 +527,7 @@ public final class MobEspScreen extends Screen {
             private XRayConfig.MobEspSettings own() { return XRayConfigManager.get().itemEsp.get(id); }
             private boolean customized() { var own = own(); return own != null && !own.isEmpty(); }
             boolean explicitlyEnabled() { var own = own(); return own != null && Boolean.TRUE.equals(own.enabled); }
-            boolean matches(String needle) { return id.contains(needle) || name.getString().toLowerCase(Locale.ROOT).contains(needle); }
+            boolean matches(String needle) { return id.contains(needle) || searchName.contains(needle); }
 
             /** Without a world (Mod Menu on the title screen) item components are unbound; no icon then. */
             private ItemStack icon() {
@@ -529,8 +550,7 @@ public final class MobEspScreen extends Screen {
                 var own = config.itemEsp.computeIfAbsent(id, ignored -> new XRayConfig.MobEspSettings());
                 own.enabled = target == config.espEnabled(XRayConfig.ITEM_ENTITY, MobEspGroup.OBJECTS) ? null : target;
                 if (own.isEmpty()) config.itemEsp.remove(id);
-                XRayConfigManager.save();
-                if (enabledOnly) filter(query);
+                rowChanged();
             }
             @Override void open() {
                 scroll = GuiLayout.scrollAmount(MobList.this);

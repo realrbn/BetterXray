@@ -51,7 +51,7 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
         for (Block block : BuiltInRegistries.BLOCK) {
             if (!block.defaultBlockState().isAir()) blocks.add(new Row(block));
         }
-        blocks.sort(Comparator.comparing(row -> row.name.getString().toLowerCase(Locale.ROOT)));
+        blocks.sort(Comparator.comparing(row -> row.searchName));
         BlockSelection.allTags().forEach((entry, members) -> tags.put(entry, new Row(entry, members)));
     }
     @Override public int getRowWidth() { return listWidth() - 2 * ROW_INSET; }
@@ -88,6 +88,8 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
     public final class Row extends ListEntry<Row> {
         private final String id;
         private final Component name;
+        /** Lower-case display name, computed once for sorting and searching. */
+        private final String searchName;
         /** The block of a block row; {@code null} for a tag row. */
         private final Block block;
         /** Blocks of a tag row when the screen opened; empty for block rows and unbound tags. */
@@ -99,19 +101,21 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
             this.block = block;
             id = BuiltInRegistries.BLOCK.getKey(block).toString();
             name = block.getName();
+            searchName = name.getString().toLowerCase(Locale.ROOT);
             members = List.of();
-            common = BlockSelection.common(block);
+            common = BlockSelection.COMMON_BLOCKS.contains(id);
         }
         Row(String tag, List<Block> members) {
             block = null;
             id = tag;
             this.members = List.copyOf(members);
             name = tagName(tag);
+            searchName = name.getString().toLowerCase(Locale.ROOT);
             common = this.members.stream().anyMatch(BlockSelection::common);
         }
         boolean isTag() { return block == null; }
         boolean matches(String needle) {
-            return id.contains(needle) || name.getString().toLowerCase(Locale.ROOT).contains(needle);
+            return id.contains(needle) || searchName.contains(needle);
         }
         /**
          * Item components are only bound once a world is loaded. Without a world (for example
@@ -157,7 +161,9 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
                 ? "label.betterxray.highlight_own_color" : "label.betterxray.highlight_global_color").getString();
             String kind = isTag() ? ", " + Component.translatable("label.betterxray.tag_blocks", members.size()).getString() : "";
             String via = coveringTag();
-            String state = selected() ? ", selected" : via != null ? ", selected via " + via : ", not selected";
+            String state = ", " + (selected() ? Component.translatable("narration.betterxray.selected")
+                : via != null ? Component.translatable("narration.betterxray.selected_via", via)
+                : Component.translatable("narration.betterxray.not_selected")).getString();
             String warning = common ? ", " + Component.translatable("label.betterxray.common_block").getString() : "";
             return Component.literal(name.getString() + ", " + id + kind + state + color + warning);
         }

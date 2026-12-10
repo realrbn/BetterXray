@@ -129,9 +129,12 @@ public final class StructureScreen extends Screen {
         final class Row extends ListEntry<Row> {
             private final StructureFinder.Group group;
             private final String details;
+            /** Lower-case display name, computed once for searching. */
+            private final String searchName;
 
             Row(StructureFinder.Group group) {
                 this.group = group;
+                searchName = group.name().getString().toLowerCase(Locale.ROOT);
                 int variants = group.structures().size();
                 details = variants == 1 ? group.structures().get(0)
                     : Component.translatable("label.betterxray.structure_variants", group.key(), variants).getString();
@@ -140,7 +143,7 @@ public final class StructureScreen extends Screen {
             boolean selected() { return XRayConfigManager.get().structures.containsAll(group.structures()); }
 
             boolean matches(String needle) {
-                return group.name().getString().toLowerCase(Locale.ROOT).contains(needle) || group.key().contains(needle)
+                return searchName.contains(needle) || group.key().contains(needle)
                     || group.structures().stream().anyMatch(id -> id.contains(needle));
             }
 
@@ -152,7 +155,8 @@ public final class StructureScreen extends Screen {
             }
 
             @Override public Component getNarration() {
-                return Component.literal(group.name().getString() + ", " + details + (selected() ? ", selected" : ", not selected"));
+                return Component.literal(group.name().getString() + ", " + details + ", "
+                    + Component.translatable(selected() ? "narration.betterxray.selected" : "narration.betterxray.not_selected").getString());
             }
 
             @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {

@@ -60,11 +60,17 @@ public final class BlockSelection {
         return id == null ? null : (tag ? TAG_PREFIX : "") + id;
     }
 
+    /** Parsed tag entries; the GUI asks per visible row and frame (coveringTag). Kept small: entries come from selections and commands. */
+    private static final Map<String, Optional<TagKey<Block>>> TAG_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Tag of a {@code #namespace:path} entry, or null for block IDs and invalid entries. */
     public static TagKey<Block> tagKey(String entry) {
         if (!isTag(entry)) return null;
-        Identifier id = Identifier.tryParse(entry.substring(TAG_PREFIX.length()));
-        return id == null ? null : TagKey.create(Registries.BLOCK, id);
+        if (TAG_KEYS.size() > 1024) TAG_KEYS.clear();
+        return TAG_KEYS.computeIfAbsent(entry, e -> {
+            Identifier id = Identifier.tryParse(e.substring(TAG_PREFIX.length()));
+            return Optional.ofNullable(id == null ? null : TagKey.create(Registries.BLOCK, id));
+        }).orElse(null);
     }
 
     /** Blocks of a tag; empty for unknown tags and while no world has bound the tags. */

@@ -278,5 +278,8 @@
   "debug.betterxray.stats.highlight": "Highlight: %s · Reichweite %s · Sicht %s Chunks · %s Sections gescannt, %s in der Warteschlange, %s mit Treffern · %s Positionen · %s Adern",
   "debug.betterxray.stats.highlight_scan": "Highlight-Scan: entfernteste Section %s Blöcke · %s außerhalb des erlaubten Bereichs · letzter Tick %s Sections in %s ms (max. %s ms) · gezeichnet %s Boxen, %s Tracer",
   "debug.betterxray.stats.structures": "Struktur-Finder: %s gefunden · Scan um Chunk %s,%s, Radius %s · %s Chunks in %s ms gelesen · %s Boxen gezeichnet",
-  "debug.betterxray.stats.structures_unavailable": "Struktur-Finder: nicht verfügbar (nur Einzelspieler)"
+  "debug.betterxray.stats.structures_unavailable": "Struktur-Finder: nicht verfügbar (nur Einzelspieler)",
+  "narration.betterxray.selected": "ausgewählt",
+  "narration.betterxray.selected_via": "ausgewählt über %s",
+  "narration.betterxray.not_selected": "nicht ausgewählt"
 }

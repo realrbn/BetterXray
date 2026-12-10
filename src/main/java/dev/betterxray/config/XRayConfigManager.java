@@ -3,6 +3,7 @@ package dev.betterxray.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import dev.betterxray.XRayClient;
 import dev.betterxray.compat.Platform;
 import java.io.IOException;
@@ -16,30 +17,71 @@ public final class XRayConfigManager {
 
     public static void load() {
         // Written back once the file is created or lacks an entry added later (e.g. "debug"),
-        // so every option shows up in the file; an unreadable file is left as it is.
+        // so every option shows up in the file. Invalid entries are dropped one by one; a file that
+        // cannot be read at all is backed up once and replaced by the defaults.
         boolean write = !Files.exists(FILE);
         if (write) config = new XRayConfig();
         else {
             try (var reader = Files.newBufferedReader(FILE)) {
                 JsonObject root = GSON.fromJson(reader, JsonObject.class);
+                if (root == null) throw new JsonParseException("empty file");
                 // 1.3.2 stored Hide Mobs as a switch; on hid every mob.
                 if (root.get("hideMobs") instanceof com.google.gson.JsonPrimitive old && old.isBoolean())
                     root.addProperty("hideMobs", (old.getAsBoolean() ? XRayConfig.HideMobs.ALL : XRayConfig.HideMobs.OFF).name());
-                XRayConfig loaded = GSON.fromJson(root, XRayConfig.class);
+                boolean[] dropped = {false};
+                XRayConfig loaded = parse(root, dropped);
                 if (loaded != null) {
                     if (root.has("visibleBlocks") && !root.has("presets")) loaded.migrateLegacyVisibleBlocks(loaded.visibleBlocks);
                     if (!root.has("mobEspGroups")) loaded.migrateLegacyMobEsp();
                     config = loaded;
                     if (!root.has("debug")) write = true;
+                    if (dropped[0] && backup()) write = true;
                 }
             } catch (Exception e) {
                 XRayClient.LOGGER.warn("[XRay] Invalid configuration; preserving a backup and using defaults", e);
-                try { Files.copy(FILE, FILE.resolveSibling("betterxray.invalid-" + System.currentTimeMillis() + ".json")); }
-                catch (IOException backupError) { XRayClient.LOGGER.warn("[XRay] Could not back up config", backupError); }
+                config = new XRayConfig();
+                // Without a backup the file stays as it is, so nothing the user wrote is lost.
+                write = backup();
             }
         }
         config.sanitize();
         if (write) save();
+    }
+
+    /**
+     * The config of {@code root}. When a single entry has the wrong type, only that entry falls
+     * back to its default ({@code dropped[0]} is set) instead of the whole file.
+     */
+    private static XRayConfig parse(JsonObject root, boolean[] dropped) {
+        try {
+            return GSON.fromJson(root, XRayConfig.class);
+        } catch (RuntimeException whole) {
+            JsonObject kept = new JsonObject();
+            for (var entry : root.entrySet()) {
+                JsonObject probe = new JsonObject();
+                probe.add(entry.getKey(), entry.getValue());
+                try {
+                    GSON.fromJson(probe, XRayConfig.class);
+                    kept.add(entry.getKey(), entry.getValue());
+                } catch (RuntimeException invalid) {
+                    dropped[0] = true;
+                    XRayClient.LOGGER.warn("[XRay] Ignoring invalid config entry \"{}\" ({}); using its default",
+                        entry.getKey(), invalid.getMessage());
+                }
+            }
+            return GSON.fromJson(kept, XRayConfig.class);
+        }
+    }
+
+    /** Copies the current file next to it before it is rewritten; true on success. */
+    private static boolean backup() {
+        try {
+            Files.copy(FILE, FILE.resolveSibling("betterxray.invalid-" + System.currentTimeMillis() + ".json"));
+            return true;
+        } catch (IOException backupError) {
+            XRayClient.LOGGER.warn("[XRay] Could not back up config", backupError);
+            return false;
+        }
     }
 
     public static void reset() { config = new XRayConfig(); }

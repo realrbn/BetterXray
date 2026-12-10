@@ -149,10 +149,22 @@ public final class XRayConfig {
         return mobEspGroups.computeIfAbsent(group.id, ignored -> new MobEspGroupSettings(group));
     }
 
+    /**
+     * Group settings for reading only: never adds an entry, so the resolve methods below may run on
+     * the integrated server thread (FarEspTracking) while the client thread edits the config.
+     * After {@link #sanitize()} every group exists; the fallback only covers a config not sanitized yet.
+     */
+    private MobEspGroupSettings readEspGroup(MobEspGroup group) {
+        Map<String, MobEspGroupSettings> groups = mobEspGroups;
+        MobEspGroupSettings settings = groups == null ? null : groups.get(group.id);
+        return settings != null ? settings : new MobEspGroupSettings(group);
+    }
+
     /** Effective ESP of one mob: its own overrides on top of its group, or {@code null} when off. */
     public ResolvedEsp resolveEsp(String entityId, MobEspGroup group) {
-        MobEspGroupSettings defaults = espGroup(group);
-        MobEspSettings own = mobEsp == null ? null : mobEsp.get(entityId);
+        MobEspGroupSettings defaults = readEspGroup(group);
+        Map<String, MobEspSettings> overrides = mobEsp;
+        MobEspSettings own = overrides == null ? null : overrides.get(entityId);
         boolean enabled = own != null && own.enabled != null ? own.enabled : defaults.enabled;
         if (!enabled) return null;
         EspStyle style = own != null && own.style != null ? own.style : defaults.style;
@@ -184,9 +196,10 @@ public final class XRayConfig {
     /** Effective ESP of a dropped item: its own overrides on top of the item entity, or {@code null} when off. */
     public ResolvedEsp resolveItemEsp(String itemId) {
         // Same cascade as the itemEsp* getters (item, then item entity, then Objects group), with one lookup per level.
-        MobEspSettings own = itemEsp == null ? null : itemEsp.get(itemId);
-        MobEspSettings entity = mobEsp == null ? null : mobEsp.get(ITEM_ENTITY);
-        MobEspGroupSettings group = espGroup(MobEspGroup.OBJECTS);
+        Map<String, MobEspSettings> items = itemEsp, overrides = mobEsp;
+        MobEspSettings own = items == null ? null : items.get(itemId);
+        MobEspSettings entity = overrides == null ? null : overrides.get(ITEM_ENTITY);
+        MobEspGroupSettings group = readEspGroup(MobEspGroup.OBJECTS);
         boolean enabled = own != null && own.enabled != null ? own.enabled
             : entity != null && entity.enabled != null ? entity.enabled : group.enabled;
         if (!enabled) return null;

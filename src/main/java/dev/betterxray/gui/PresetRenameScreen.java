@@ -13,6 +13,8 @@ public final class PresetRenameScreen extends Screen {
     private final Screen parent;
     private final int presetIndex;
     private EditBox name;
+    /** Text being edited; kept across init() so a resize does not discard it. */
+    private String text;
 
     public PresetRenameScreen(Screen parent, int presetIndex) {
         super(Component.translatable("screen.betterxray.rename_preset"));
@@ -25,7 +27,9 @@ public final class PresetRenameScreen extends Screen {
         int x = (width - fieldWidth) / 2;
         name = new EditBox(font, x, height / 2 - 24, fieldWidth, GuiLayout.BUTTON_HEIGHT, title);
         name.setMaxLength(XRayConfig.MAX_PRESET_NAME_LENGTH);
-        name.setValue(XRayConfigManager.get().presets.get(presetIndex).name);
+        if (text == null) text = XRayConfigManager.get().presets.get(presetIndex).name;
+        name.setValue(text);
+        name.setResponder(value -> text = value);
         addRenderableWidget(name);
         var done = addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> save()).build());
         var cancel = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).build());

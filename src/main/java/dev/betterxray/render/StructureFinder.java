@@ -42,7 +42,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -87,7 +87,11 @@ public final class StructureFinder {
     /** Last scan the debug checks ran on, and whether the finder was already off on the previous tick. */
     private static Scan checked = Scan.EMPTY;
     private static boolean wasOff = true;
-    private static final AtomicBoolean scanning = new AtomicBoolean();
+    /**
+     * Server of the scan queued on it but not finished yet, or null. A server that stops before
+     * running the task never finishes it; the next tick then frees the finder ({@link #tick}).
+     */
+    private static final AtomicReference<MinecraftServer> scanning = new AtomicReference<>();
     /** Bumped whenever results are cleared; a scan still running for an older epoch is dropped. */
     private static final AtomicInteger epoch = new AtomicInteger();
     private static int ticks = SCAN_TICKS;
@@ -197,12 +201,17 @@ public final class StructureFinder {
     public static Stats stats() {
         Scan scan = last;
         return new Stats(available(), scan.found().size(), scan.centerX(), scan.centerZ(), scan.radius(), scan.chunks(),
-            scan.nanos(), lastDrawnBoxes, epoch.get(), scanning.get());
+            scan.nanos(), lastDrawnBoxes, epoch.get(), scanning.get() != null);
     }
 
     public static void tick(Minecraft client) {
         var config = XRayConfigManager.get();
         MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer pending = scanning.get();
+        if (pending != null && pending != server && scanning.compareAndSet(pending, null)) {
+            // Queued on a server that is gone: its task never runs; a late result would be for an older epoch.
+            epoch.incrementAndGet();
+        }
         if (!config.structureFinderEnabled || config.structures.isEmpty() || server == null
             || client.level == null || client.player == null) {
             // Results were cleared on an earlier tick; a scan published since then belongs to an older epoch.
@@ -217,7 +226,7 @@ public final class StructureFinder {
             checked = last;
             checkInvariants(checked);
         }
-        if (++ticks < SCAN_TICKS || !scanning.compareAndSet(false, true)) return;
+        if (++ticks < SCAN_TICKS || !scanning.compareAndSet(null, server)) return;
         ticks = 0;
         groups();
         Map<String, Group> wanted = new HashMap<>();
@@ -242,7 +251,7 @@ public final class StructureFinder {
                 if (epoch.get() == scanEpoch)
                     last = new Scan(dimension, found, centerX, centerZ, radius, chunks[0], System.nanoTime() - start);
             } finally {
-                scanning.set(false);
+                scanning.compareAndSet(server, null);
             }
         });
     }
