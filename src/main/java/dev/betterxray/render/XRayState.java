@@ -30,12 +30,6 @@ public final class XRayState {
         public boolean selected(BlockState state) { return visible.contains(state.getBlock()); }
         public boolean active() { return enabled || caveFind; }
     }
-    /**
-     * The Wireframe mode exists on this target (every loader and version since 1.6.0): a line
-     * polygon mode on the translucent terrain pipeline copy (1.21.11+) or on the GL state of the
-     * translucent terrain layer (before).
-     */
-    public static final boolean WIREFRAME_TARGET = true;
     private static volatile boolean wireframeUnavailable;
     private static volatile boolean supported = true;
     private static volatile boolean faintUnsupported;
@@ -343,7 +337,7 @@ public final class XRayState {
             id -> XRayClient.LOGGER.warn("[XRay] Ignoring unknown block ID: {}", id));
         Snapshot snapshot = new Snapshot(config.enabled, config.caveFind && caveFindDimension, config.terrainOpacity,
             config.showWater, config.showLava, Set.copyOf(blocks),
-            WIREFRAME_TARGET && config.wireframe, config.wireframeOpacity);
+            config.wireframe, config.wireframeOpacity);
         synchronized (XRayState.class) { view = derive(snapshot); }
     }
 

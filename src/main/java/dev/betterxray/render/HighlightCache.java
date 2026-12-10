@@ -623,6 +623,18 @@ public final class HighlightCache {
         return new Vein(kind, count, bounds, Vec3.atCenterOf(BlockPos.of(closest)));
     }
 
+    /**
+     * The highlight range for the current render distance: a sphere of {@code range} blocks when
+     * {@code limited}, else the {@code view} chunks of the render distance (at least one).
+     */
+    private record Reach(int view, boolean limited, double range) {
+        static Reach current(dev.betterxray.config.XRayConfig config) {
+            int renderDistance = Minecraft.getInstance().options.renderDistance().get();
+            return new Reach(Math.max(1, renderDistance), config.highlightRangeLimited(renderDistance),
+                config.getHighlightRangeBlocks(renderDistance));
+        }
+    }
+
     private static long distanceSquared(long packed, ChunkPos center) {
         long dx = (long)ChunkPos.getX(packed) - chunkX(center);
         long dz = (long)ChunkPos.getZ(packed) - chunkZ(center);
@@ -650,10 +662,10 @@ public final class HighlightCache {
      */
     private static void updateRegion(Minecraft client, boolean force) {
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        int view = Math.max(1, renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         Vec3 eye = cameraEye(client);
         // Without a range limit whole columns are indexed, so only chunk borders matter.
         long anchor = SectionPos.asLong(Mth.floor(eye.x) >> 4, limited ? Mth.floor(eye.y) >> 4 : 0, Mth.floor(eye.z) >> 4);
@@ -813,10 +825,10 @@ public final class HighlightCache {
 
     public static Stats stats(Minecraft client) {
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        int view = Math.max(1, renderDistance);
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         Vec3 eye = cameraEye(client);
         double farthest = 0;
         int outside = 0;
@@ -858,10 +870,10 @@ public final class HighlightCache {
      */
     private static void checkInvariants(Minecraft client) {
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        int view = Math.max(1, renderDistance);
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         Vec3 eye = cameraEye(client);
         String setting = " (range " + (limited ? Math.round(range) + " blocks" : "render distance") + ", view " + view + " chunks)";
         if (!active) {
@@ -909,10 +921,10 @@ public final class HighlightCache {
      */
     private static List<DebugBox> buildDebugBoxes(Minecraft client) {
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        int view = Math.max(1, renderDistance);
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         Vec3 eye = cameraEye(client);
         List<DebugBox> result = new ArrayList<>();
         if (DebugMode.sections()) {
@@ -963,17 +975,15 @@ public final class HighlightCache {
         if (!DebugMode.bounds() || Minecraft.getInstance().level == null) return;
         for (DebugBox box : debugBoxes) if (frustum.isVisible(box.box())) sink.box(box.box(), box.color());
         Minecraft client = Minecraft.getInstance();
-        int renderDistance = client.options.renderDistance().get();
         var config = XRayConfigManager.get();
         if (config.highlightEnabled) {
-            if (config.highlightRangeLimited(renderDistance)) {
-                double range = config.getHighlightRangeBlocks(renderDistance);
-                sphere(sink, eye, range, 5, RANGE_COLOR);
-                sphere(sink, eye, range + SCAN_MARGIN, 1, REACH_COLOR);
+            Reach reach = Reach.current(config);
+            if (reach.limited()) {
+                sphere(sink, eye, reach.range(), 5, RANGE_COLOR);
+                sphere(sink, eye, reach.range() + SCAN_MARGIN, 1, REACH_COLOR);
             } else {
-                int view = Math.max(1, renderDistance);
-                chunkSquare(sink, eye, view, RANGE_COLOR);
-                chunkSquare(sink, eye, view + 1, REACH_COLOR);
+                chunkSquare(sink, eye, reach.view(), RANGE_COLOR);
+                chunkSquare(sink, eye, reach.view() + 1, REACH_COLOR);
             }
         }
         if (config.mobEspEnabled && config.mobEspRangeBlocks > 0) {
@@ -1029,10 +1039,9 @@ public final class HighlightCache {
      * its closest point must lie within the range.
      */
     private static Sink checkedSink(Sink sink, Vec3 eye) {
-        int renderDistance = Minecraft.getInstance().options.renderDistance().get();
-        var config = XRayConfigManager.get();
-        if (!config.highlightRangeLimited(renderDistance)) return sink;
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(XRayConfigManager.get());
+        if (!reach.limited()) return sink;
+        double range = reach.range();
         return new Sink() {
             @Override public void box(AABB box, int color) {
                 double dx = Math.max(0.0, Math.max(box.minX - eye.x, eye.x - box.maxX));
@@ -1061,10 +1070,10 @@ public final class HighlightCache {
         }
         Minecraft client = Minecraft.getInstance();
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        int view = Math.max(1, renderDistance);
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         double rangeSquared = range * range;
         int cx = Mth.floor(eye.x) >> 4, cz = Mth.floor(eye.z) >> 4;
         int boxes = 0, lines = 0;
@@ -1120,10 +1129,10 @@ public final class HighlightCache {
     private static void visitVeins(Vec3 eye, Frustum frustum, boolean tracers, Sink sink) {
         Minecraft client = Minecraft.getInstance();
         var config = XRayConfigManager.get();
-        int renderDistance = client.options.renderDistance().get();
-        int view = Math.max(1, renderDistance);
-        boolean limited = config.highlightRangeLimited(renderDistance);
-        double range = config.getHighlightRangeBlocks(renderDistance);
+        Reach reach = Reach.current(config);
+        int view = reach.view();
+        boolean limited = reach.limited();
+        double range = reach.range();
         double rangeSquared = range * range;
         int cx = Mth.floor(eye.x) >> 4, cz = Mth.floor(eye.z) >> 4;
         int boxes = 0, lines = 0;

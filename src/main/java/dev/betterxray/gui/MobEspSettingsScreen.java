@@ -22,9 +22,6 @@ import java.util.Set;
  * ("Group (…)") or override it; an item follows the dropped-item entity ("Item (…)") the same way.
  */
 public final class MobEspSettingsScreen extends Screen {
-    static final int[] COLORS = {0xff00ffff, 0xffff5555, 0xff55ff55, 0xff5555ff,
-        0xffffff55, 0xffff55ff, 0xffffaa00, 0xffffffff, 0xffaaaaaa, 0xff000000};
-    private static final String[] COLOR_NAMES = {"cyan", "red", "green", "blue", "yellow", "magenta", "orange", "white", "gray", "black"};
     private final Screen parent;
     private final MobEspGroup group;
     /** Entity (or item) registry ID, or {@code null} when this screen edits the group itself. */
@@ -79,28 +76,16 @@ public final class MobEspSettingsScreen extends Screen {
         XRayConfigManager.save();
     }
 
-    private boolean enabled() {
-        return id == null ? groupSettings().enabled : item ? config().itemEspEnabled(id) : config().espEnabled(id, group);
+    /** The settings shown: the group's own, or the mob's or item's after inheritance. */
+    private XRayConfig.EffectiveEsp effective() {
+        return id == null ? config().groupEsp(group) : item ? config().effectiveItemEsp(id) : config().effectiveEsp(id, group);
     }
-    private XRayConfig.EspStyle style() {
-        return id == null ? groupSettings().style : item ? config().itemEspStyle(id) : config().espStyle(id, group);
-    }
-    private int color() {
-        return id == null ? groupSettings().color | 0xff000000 : item ? config().itemEspColor(id) : config().espColor(id, group);
-    }
-    private boolean tracer() {
-        return id == null ? groupSettings().tracer : item ? config().itemEspTracer(id) : config().espTracer(id, group);
-    }
+    private boolean enabled() { return effective().enabled(); }
+    private XRayConfig.EspStyle style() { return effective().style(); }
+    private int color() { return effective().color(); }
+    private boolean tracer() { return effective().tracer(); }
     /** What an override falls back to: the group for a mob, the dropped-item entity for an item. */
-    private boolean parentEnabled() {
-        return item ? config().espEnabled(XRayConfig.ITEM_ENTITY, MobEspGroup.OBJECTS) : groupSettings().enabled;
-    }
-    private boolean parentTracer() {
-        return item ? config().espTracer(XRayConfig.ITEM_ENTITY, MobEspGroup.OBJECTS) : groupSettings().tracer;
-    }
-    private XRayConfig.EspStyle parentStyle() {
-        return item ? config().espStyle(XRayConfig.ITEM_ENTITY, MobEspGroup.OBJECTS) : groupSettings().style;
-    }
+    private XRayConfig.EffectiveEsp fallback() { return config().inheritedEsp(group, item); }
     private boolean inheritsEnabled() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.enabled == null); }
     private boolean inheritsStyle() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.style == null); }
     private boolean inheritsTracer() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.tracer == null); }
@@ -117,11 +102,6 @@ public final class MobEspSettingsScreen extends Screen {
     }
     private static Component styleName(XRayConfig.EspStyle style) {
         return Component.translatable(style == XRayConfig.EspStyle.BOX ? "option.betterxray.esp_box" : "option.betterxray.esp_outline");
-    }
-    static Component colorName(int color) {
-        for (int i = 0; i < COLORS.length; i++) if (COLORS[i] == (color | 0xff000000))
-            return Component.translatable("color.betterxray." + COLOR_NAMES[i]);
-        return Component.literal(String.format("#%06X", color & 0xffffff));
     }
 
     private Component enabledButtonLabel() {
@@ -141,7 +121,7 @@ public final class MobEspSettingsScreen extends Screen {
             Component.translatable("option.betterxray.esp_health." + config().playerEspHealth.name().toLowerCase(java.util.Locale.ROOT)));
     }
     private Component colorLabel() {
-        return Component.translatable("option.betterxray.esp_color", inheritsColor() ? inherited(colorName(color())) : colorName(color()));
+        return Component.translatable("option.betterxray.esp_color", inheritsColor() ? inherited(Labels.colorName(color())) : Labels.colorName(color()));
     }
 
     /** Mob overrides of this group's registered mobs (unknown IDs of absent mods are left alone). */
@@ -223,9 +203,7 @@ public final class MobEspSettingsScreen extends Screen {
             style.setTooltip(Tooltip.create(Component.translatable(inheritTooltip)));
         }
         colorButton = Button.builder(colorLabel(), b -> {
-            int current = color(), index = -1;
-            for (int i = 0; i < COLORS.length; i++) if (COLORS[i] == current) index = i;
-            setColor(COLORS[(index + 1) % COLORS.length]);
+            setColor(Labels.nextColor(color()));
             rebuildWidgets();
         }).build();
         colorButton.setTooltip(Tooltip.create(Component.translatable("option.betterxray.esp_color_hint")));
@@ -335,7 +313,7 @@ public final class MobEspSettingsScreen extends Screen {
         if (id == null) groupSettings().enabled = !groupSettings().enabled;
         else {
             var own = own();
-            boolean groupValue = parentEnabled();
+            boolean groupValue = fallback().enabled();
             own.enabled = own.enabled == null ? Boolean.valueOf(!groupValue) : own.enabled != groupValue ? Boolean.valueOf(groupValue) : null;
         }
         changed();
@@ -346,7 +324,7 @@ public final class MobEspSettingsScreen extends Screen {
         if (id == null) groupSettings().tracer = !groupSettings().tracer;
         else {
             var own = own();
-            boolean groupValue = parentTracer();
+            boolean groupValue = fallback().tracer();
             own.tracer = own.tracer == null ? Boolean.valueOf(!groupValue) : own.tracer != groupValue ? Boolean.valueOf(groupValue) : null;
         }
         changed();
@@ -356,7 +334,7 @@ public final class MobEspSettingsScreen extends Screen {
         if (id == null) groupSettings().style = other(groupSettings().style);
         else {
             var own = own();
-            var groupValue = parentStyle();
+            var groupValue = fallback().style();
             own.style = own.style == null ? other(groupValue) : own.style != groupValue ? groupValue : null;
         }
         changed();

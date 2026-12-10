@@ -123,14 +123,8 @@ public final class ScrollArea extends AbstractContainerEventHandler implements R
             int bar = scrollbarX();
             int thumb = thumbHeight();
             int top = y + (int)Math.round(scroll * (height - thumb) / maxScroll());
-            if (GlassTheme.ENABLED) {
-                GlassTheme.scrollTrack(g, bar, y, bar + SCROLLBAR_WIDTH, y + height);
-                GlassTheme.scrollThumb(g, bar, top, bar + SCROLLBAR_WIDTH, top + thumb, true);
-            } else {
-                g.fill(bar, y, bar + SCROLLBAR_WIDTH, y + height, 0x80000000);
-                g.fill(bar, top, bar + SCROLLBAR_WIDTH, top + thumb, 0xff808080);
-                g.fill(bar, top, bar + SCROLLBAR_WIDTH - 1, top + thumb - 1, 0xffc0c0c0);
-            }
+            GlassTheme.scrollTrack(g, bar, y, bar + SCROLLBAR_WIDTH, y + height);
+            GlassTheme.scrollThumb(g, bar, top, bar + SCROLLBAR_WIDTH, top + thumb, true);
         }
     }
 

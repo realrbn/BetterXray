@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import static dev.betterxray.gui.Labels.state;
 
 /**
  * Main configuration screen.
@@ -44,7 +45,6 @@ public final class XRayConfigScreen extends Screen {
     private int[] card;
 
     public XRayConfigScreen(Screen parent) { super(Component.translatable("screen.betterxray.title")); this.parent = parent; }
-    private Component state(String label, boolean value) { return Component.translatable(label, Component.translatable(value ? "options.on" : "options.off")); }
     private static Component hideMobsLabel(XRayConfig.HideMobs mode) {
         return Component.translatable("option.betterxray.hide_mobs", Component.translatable(mode.key()));
     }
@@ -118,7 +118,6 @@ public final class XRayConfigScreen extends Screen {
     }
 
     private void setCard(int x, int y, int w, int h) {
-        if (!GlassTheme.ENABLED) return;
         int pad = 6;
         card = new int[] {Math.max(0, x - pad), Math.max(0, y - pad), Math.min(width, x + w + pad), Math.min(height, y + h + pad)};
     }
@@ -186,7 +185,7 @@ public final class XRayConfigScreen extends Screen {
                 sync();
                 if (XRayState.faintUnsupported()) setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.opacity_shader")));
             }
-            private boolean lines() { return XRayState.WIREFRAME_TARGET && c.wireframe && !XRayState.faintUnsupported(); }
+            private boolean lines() { return c.wireframe && !XRayState.faintUnsupported(); }
             void sync() {
                 value = lines() ? (c.wireframeOpacity - .10) / .90 : c.terrainOpacity / .80;
                 updateMessage();
@@ -203,7 +202,7 @@ public final class XRayConfigScreen extends Screen {
         }
         var opacity = new OpacitySlider();
         // Wireframe mode; applied with the other display options when the screen closes.
-        var wireframe = !XRayState.WIREFRAME_TARGET ? null : Button.builder(state("option.betterxray.wireframe", c.wireframe), b -> {
+        var wireframe = Button.builder(state("option.betterxray.wireframe", c.wireframe), b -> {
             c.wireframe = !c.wireframe; b.setMessage(state("option.betterxray.wireframe", c.wireframe));
             opacity.sync();
         }).tooltip(Tooltip.create(Component.translatable(XRayState.wireframeUnavailable() ? "tooltip.betterxray.wireframe_device"
@@ -264,10 +263,8 @@ public final class XRayConfigScreen extends Screen {
         int right = twoColumns ? columnWidth + COLUMN_GAP : 0;
         int y = GuiLayout.row(left, 0, columnWidth, xray, fullbright) + m.rowGap;
         y = GuiLayout.row(left, y, columnWidth, caveFind, hideMobs) + m.rowGap;
-        if (wireframe != null) {
-            y = GuiLayout.row(left, y, columnWidth, wireframe, opacity) + m.rowGap;
-            panel.add(wireframe);
-        } else y = GuiLayout.row(left, y, columnWidth, opacity) + m.rowGap;
+        y = GuiLayout.row(left, y, columnWidth, wireframe, opacity) + m.rowGap;
+        panel.add(wireframe);
         y = GuiLayout.row(left, y, columnWidth, water, lava);
         int presetsY;
         if (twoColumns) {

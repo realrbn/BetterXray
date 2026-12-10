@@ -172,16 +172,10 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
             int textTop = y + Math.max(0, (contentHeight() - 22) / 2);
             boolean selected = selected();
             String via = selected ? null : coveringTag();
-            if (GlassTheme.ENABLED) {
-                if (selected) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), GlassTheme.ACCENT);
-                int boxY = y + (contentHeight() - 14) / 2;
-                GlassTheme.checkbox(g, minecraft.font, x + 4, boxY, 14, selected, hovered);
-                if (via != null) g.text(minecraft.font, "✔", x + 4 + (14 - minecraft.font.width("✔")) / 2 + 1, boxY + 3, GlassTheme.TEXT_MUTED, false);
-            } else {
-                if (selected) g.fill(x, y, contentRight(), contentBottom(), 0x4038ae65);
-                String box = selected ? "[x]" : via != null ? "[~]" : "[ ]";
-                g.text(minecraft.font, box, x + 3, y + (contentHeight() - 8) / 2, selected ? 0xff8dffac : 0xffaaaaaa);
-            }
+            if (selected) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), GlassTheme.ACCENT);
+            int boxY = y + (contentHeight() - 14) / 2;
+            GlassTheme.checkbox(g, minecraft.font, x + 4, boxY, 14, selected, hovered);
+            if (via != null) g.text(minecraft.font, "✔", x + 4 + (14 - minecraft.font.width("✔")) / 2 + 1, boxY + 3, GlassTheme.TEXT_MUTED, false);
             ItemStack icon = icon();
             if (!icon.isEmpty()) g.item(icon, x + 27, y + (contentHeight() - 16) / 2);
             int textWidth = contentWidth() - 56 - (openColor != null ? COLOR_AREA : 0);
@@ -200,7 +194,7 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
             // The warning leads the second line so that it is not cut off on narrow screens.
             if (common) second = "⚠ " + Component.translatable("label.betterxray.common_block").getString() + "  ·  " + second;
             g.text(minecraft.font, minecraft.font.plainSubstrByWidth(second, textWidth), x + 50, textTop + 13,
-                common ? 0xffffb84d : GlassTheme.ENABLED ? GlassTheme.TEXT_MUTED : 0xffaaaaaa);
+                common ? 0xffffb84d : GlassTheme.TEXT_MUTED);
         }
         @Override protected boolean primaryClick(double mouseX, double mouseY) {
             setSelected(this);

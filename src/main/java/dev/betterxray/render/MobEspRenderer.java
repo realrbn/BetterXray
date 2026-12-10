@@ -85,12 +85,6 @@ public final class MobEspRenderer {
     public static boolean legacyEspCandidate;
 
     /**
-     * "Full view distance" exists on this target: the integrated server tracks ESP targets up to the
-     * view distance instead of their entity tracking range ({@code FarEspTrackingMixin}, every target).
-     */
-    public static final boolean FAR_TRACKING_TARGET = true;
-
-    /**
      * Effective settings of this entity (its own overrides on top of its group), or null when off.
      * Mobs, other players and objects qualify; the local player, spectators, the camera entity,
      * the vehicle the camera rides and anything outside the configured ESP range never do.

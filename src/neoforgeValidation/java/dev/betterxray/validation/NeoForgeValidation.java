@@ -155,7 +155,6 @@ public final class NeoForgeValidation {
      * closed surface.
      */
     private void wireframeSteps(Minecraft mc) {
-        if (!XRayState.WIREFRAME_TARGET) return;
         steps.add(() -> {
             mc.options.renderDistance().set(8);
             mc.options.cloudStatus().set(CloudStatus.OFF);

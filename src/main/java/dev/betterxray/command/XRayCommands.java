@@ -11,13 +11,12 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.betterxray.compat.Mc;
-import dev.betterxray.compat.RendererCompatibility;
+import dev.betterxray.Switches;
 import dev.betterxray.config.BlockSelection;
 import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.debug.DebugMode;
 import dev.betterxray.render.HighlightCache;
-import dev.betterxray.render.MobEspRenderer;
 import dev.betterxray.render.StructureFinder;
 import dev.betterxray.render.XRayRenderController;
 import dev.betterxray.render.XRayState;
@@ -30,8 +29,8 @@ import net.minecraft.world.level.block.Block;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Function;
+import static dev.betterxray.gui.Labels.onOff;
 
 /**
  * Client commands {@code /betterxray} (alias {@code /bxray}): switch the features, edit the active
@@ -82,68 +81,47 @@ public final class XRayCommands {
             root.then(literal("opacity").executes(c -> showOpacity())
                 .then(argument("percent", IntegerArgumentType.integer(0, 80))
                     .executes(c -> setOpacity(IntegerArgumentType.getInteger(c, "percent")))));
-            root.then(toggle("water", "option.betterxray.water", () -> config().showWater, value -> {
+            root.then(toggle("water", () -> config().showWater, value -> {
                 config().showWater = value;
                 XRayRenderController.apply();
+                return Component.translatable("option.betterxray.water", onOff(value));
             }));
-            root.then(toggle("lava", "option.betterxray.lava", () -> config().showLava, value -> {
+            root.then(toggle("lava", () -> config().showLava, value -> {
                 config().showLava = value;
                 XRayRenderController.apply();
+                return Component.translatable("option.betterxray.lava", onOff(value));
             }));
-            root.then(toggle("fullbright", "message.betterxray.fullbright", () -> config().fullbright, value -> {
-                config().fullbright = value;
-                XRayConfigManager.save();
-            }));
+            root.then(toggle("fullbright", () -> config().fullbright, Switches::setFullbright));
             root.then(literal("cavefind").executes(c -> setCaveFind(!config().caveFind))
                 .then(literal("on").executes(c -> setCaveFind(true)))
                 .then(literal("off").executes(c -> setCaveFind(false))));
-            if (XRayState.WIREFRAME_TARGET) {
-                var wireframe = literal("wireframe").executes(c -> setWireframe(!config().wireframe))
-                    .then(literal("on").executes(c -> setWireframe(true)))
-                    .then(literal("off").executes(c -> setWireframe(false)))
-                    .then(literal("opacity").then(argument("percent", IntegerArgumentType.integer(10, 100)).executes(c -> {
-                        config().wireframeOpacity = IntegerArgumentType.getInteger(c, "percent") / 100f;
-                        XRayRenderController.apply();
-                        send(Component.translatable("option.betterxray.wireframe_opacity", Math.round(config().wireframeOpacity * 100)));
-                        return 1;
-                    })));
-                root.then(wireframe);
-            }
+            root.then(literal("wireframe").executes(c -> setWireframe(!config().wireframe))
+                .then(literal("on").executes(c -> setWireframe(true)))
+                .then(literal("off").executes(c -> setWireframe(false)))
+                .then(literal("opacity").then(argument("percent", IntegerArgumentType.integer(10, 100)).executes(c -> {
+                    config().wireframeOpacity = IntegerArgumentType.getInteger(c, "percent") / 100f;
+                    XRayRenderController.apply();
+                    send(Component.translatable("option.betterxray.wireframe_opacity", Math.round(config().wireframeOpacity * 100)));
+                    return 1;
+                }))));
             // Without an argument it cycles like the button: off -> walls -> all.
             var hideMobs = literal("hidemobs").executes(c -> setHideMobs(config().hideMobs.next()));
             for (var mode : XRayConfig.HideMobs.values())
                 hideMobs.then(literal(mode.name().toLowerCase(java.util.Locale.ROOT)).executes(c -> setHideMobs(mode)));
             root.then(hideMobs);
 
-            var highlight = toggle("highlight", "message.betterxray.highlight", () -> config().highlightEnabled, value -> {
-                config().highlightEnabled = value;
-                XRayConfigManager.save();
-            });
+            var highlight = toggle("highlight", () -> config().highlightEnabled, Switches::setHighlight);
             addEntryCommands(highlight, true);
-            highlight.then(toggle("tracers", "message.betterxray.tracers", () -> config().tracersEnabled, value -> {
-                config().tracersEnabled = value;
-                XRayConfigManager.save();
-            }));
+            highlight.then(toggle("tracers", () -> config().tracersEnabled, Switches::setTracers));
             highlight.then(literal("range").executes(c -> showHighlightRange())
                 .then(literal("render").executes(c -> setHighlightRange(0)))
                 .then(argument("blocks", IntegerArgumentType.integer(XRayConfig.RANGE_STEP_BLOCKS, XRayConfig.MAX_RANGE_BLOCKS))
                     .executes(c -> setHighlightRange(IntegerArgumentType.getInteger(c, "blocks")))));
             root.then(highlight);
 
-            var esp = toggle("esp", "message.betterxray.esp", () -> config().mobEspEnabled, value -> {
-                config().mobEspEnabled = value;
-                XRayConfigManager.save();
-            });
-            esp.then(toggle("tracers", "message.betterxray.esp_tracers",
-                () -> config().mobEspTracersEnabled, value -> {
-                    config().mobEspTracersEnabled = value;
-                    XRayConfigManager.save();
-                }));
-            if (MobEspRenderer.FAR_TRACKING_TARGET) esp.then(toggle("fullview", "message.betterxray.esp_full_view_distance",
-                () -> config().mobEspFullViewDistance, value -> {
-                    config().mobEspFullViewDistance = value;
-                    XRayConfigManager.save();
-                }));
+            var esp = toggle("esp", () -> config().mobEspEnabled, Switches::setEsp);
+            esp.then(toggle("tracers", () -> config().mobEspTracersEnabled, Switches::setEspTracers));
+            esp.then(toggle("fullview", () -> config().mobEspFullViewDistance, Switches::setEspFullView));
             esp.then(literal("range").executes(c -> showEspRange())
                 .then(literal("unlimited").executes(c -> setEspRange(0)))
                 .then(argument("blocks", IntegerArgumentType.integer(XRayConfig.RANGE_STEP_BLOCKS, XRayConfig.MAX_RANGE_BLOCKS))
@@ -189,11 +167,12 @@ public final class XRayCommands {
         }
 
         /** {@code name} toggles, {@code name on} / {@code name off} set the switch. */
-        private LiteralArgumentBuilder<S> toggle(String name, String messageKey, BooleanSupplier get, Consumer<Boolean> set) {
+        /** {@code name}, {@code name on} and {@code name off}; {@code set} returns the feedback. */
+        private LiteralArgumentBuilder<S> toggle(String name, BooleanSupplier get, Function<Boolean, Component> set) {
             return literal(name)
-                .executes(c -> setSwitch(messageKey, !get.getAsBoolean(), set))
-                .then(literal("on").executes(c -> setSwitch(messageKey, true, set)))
-                .then(literal("off").executes(c -> setSwitch(messageKey, false, set)));
+                .executes(c -> setSwitch(!get.getAsBoolean(), set))
+                .then(literal("on").executes(c -> setSwitch(true, set)))
+                .then(literal("off").executes(c -> setSwitch(false, set)));
         }
     }
 
@@ -206,21 +185,15 @@ public final class XRayCommands {
         return 0;
     }
 
-    private static Component onOff(boolean value) { return Component.translatable(value ? "options.on" : "options.off"); }
 
     /** Cave-Find needs sky light: refused in the Nether and the End (XRayState.caveFindAvailable). */
     private static int setCaveFind(boolean value) {
-        if (!XRayState.caveFindAvailable()) return fail(Component.translatable("message.betterxray.cave_find_dimension"));
-        return setSwitch("message.betterxray.cave_find", value, v -> {
-            RendererCompatibility.refresh();
-            config().caveFind = v;
-            XRayRenderController.apply();
-        });
+        Component blocked = Switches.caveFindBlocked();
+        return blocked != null ? fail(blocked) : setSwitch(value, Switches::setCaveFind);
     }
 
-    private static int setSwitch(String messageKey, boolean value, Consumer<Boolean> set) {
-        set.accept(value);
-        send(Component.translatable(messageKey, onOff(value)));
+    private static int setSwitch(boolean value, Function<Boolean, Component> set) {
+        send(set.apply(value));
         return 1;
     }
 
@@ -231,14 +204,7 @@ public final class XRayCommands {
         return 1;
     }
 
-    private static int setXRay(boolean value) {
-        RendererCompatibility.refresh();
-        config().enabled = value;
-        XRayRenderController.apply();
-        send(XRayState.supported() ? Component.translatable("message.betterxray.xray", onOff(value))
-            : Component.translatable("message.betterxray.unavailable"));
-        return 1;
-    }
+    private static int setXRay(boolean value) { return setSwitch(value, Switches::setXRay); }
 
     // ---- block IDs and tags ----
 
@@ -535,13 +501,7 @@ public final class XRayCommands {
 
     private static String millis(long nanos) { return String.format(Locale.ROOT, "%.2f", nanos / 1_000_000.0); }
 
-    private static int setWireframe(boolean value) {
-        RendererCompatibility.refresh();
-        config().wireframe = value;
-        XRayRenderController.apply();
-        send(dev.betterxray.XRayClient.wireframeMessage(value));
-        return 1;
-    }
+    private static int setWireframe(boolean value) { return setSwitch(value, Switches::setWireframe); }
 
     // ---- overview ----
 
@@ -553,7 +513,7 @@ public final class XRayCommands {
             Math.round(config.terrainOpacity * 100), onOff(config.showWater), onOff(config.showLava)));
         send(Component.translatable("command.betterxray.status.other", onOff(config.fullbright),
             onOff(config.caveFind), Component.translatable(config.hideMobs.key())));
-        if (XRayState.WIREFRAME_TARGET) send(Component.translatable("command.betterxray.status.wireframe",
+        send(Component.translatable("command.betterxray.status.wireframe",
             onOff(config.wireframe), Math.round(config.wireframeOpacity * 100)));
         send(Component.translatable("command.betterxray.status.highlight", onOff(config.highlightEnabled),
             config.highlightBlocks.size(), onOff(config.tracersEnabled),
@@ -572,11 +532,11 @@ public final class XRayCommands {
         helpLine(c + " list | clear", "command.betterxray.help.list");
         helpLine(c + " preset [1-3 | rename <name> | reset]", "command.betterxray.help.preset");
         helpLine(c + " opacity <0-80>", "command.betterxray.help.opacity");
-        if (XRayState.WIREFRAME_TARGET) helpLine(c + " wireframe [on | off | opacity <10-100>]", "command.betterxray.help.wireframe");
-        helpLine(c + " water | lava | fullbright" + " | cavefind" + " [on|off]", "command.betterxray.help.switches");
+        helpLine(c + " wireframe [on | off | opacity <10-100>]", "command.betterxray.help.wireframe");
+        helpLine(c + " water | lava | fullbright | cavefind [on|off]", "command.betterxray.help.switches");
         helpLine(c + " hidemobs [off|walls|all]", "command.betterxray.help.hide_mobs");
         helpLine(c + " highlight [on|off | add | remove | list | clear | tracers | range]", "command.betterxray.help.highlight");
-        helpLine(c + " esp [on|off" + " | tracers" + (MobEspRenderer.FAR_TRACKING_TARGET ? " | fullview" : "") + " | range]",
+        helpLine(c + " esp [on|off | tracers | fullview | range]",
             "command.betterxray.help.esp");
         helpLine(c + " tags [search] | tag <#tag>", "command.betterxray.help.tags");
         helpLine(c + " status", "command.betterxray.help.status");

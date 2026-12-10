@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import static dev.betterxray.gui.Labels.state;
 
 /**
  * Highlight settings and highlighted-block editor. Controls sit at the top, the block list fills
@@ -38,10 +39,6 @@ public final class HighlightScreen extends Screen {
     public HighlightScreen(Screen parent) {
         super(Component.translatable("screen.betterxray.highlight"));
         this.parent = parent;
-    }
-
-    private Component state(String key, boolean enabled) {
-        return Component.translatable(key, Component.translatable(enabled ? "options.on" : "options.off"));
     }
 
     @Override protected void init() {

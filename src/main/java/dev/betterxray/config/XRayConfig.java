@@ -160,78 +160,77 @@ public final class XRayConfig {
         return settings != null ? settings : new MobEspGroupSettings(group);
     }
 
-    /** Effective ESP of one mob: its own overrides on top of its group, or {@code null} when off. */
-    public ResolvedEsp resolveEsp(String entityId, MobEspGroup group) {
-        MobEspGroupSettings defaults = readEspGroup(group);
-        Map<String, MobEspSettings> overrides = mobEsp;
-        MobEspSettings own = overrides == null ? null : overrides.get(entityId);
-        boolean enabled = own != null && own.enabled != null ? own.enabled : defaults.enabled;
-        if (!enabled) return null;
-        EspStyle style = own != null && own.style != null ? own.style : defaults.style;
-        int color = own != null && own.color != null ? own.color : defaults.color;
-        boolean tracer = own != null && own.tracer != null ? own.tracer : defaults.tracer;
-        return new ResolvedEsp(style == null ? EspStyle.OUTLINE : style, color | 0xff000000, tracer);
+    /**
+     * ESP settings after inheritance, also while switched off (the GUI shows them): each field comes
+     * from the first level that sets it. Mobs: own override, then group. Items: own override, then
+     * the dropped-item entity's override, then the Objects group.
+     */
+    public record EffectiveEsp(boolean enabled, EspStyle style, int color, boolean tracer) {
+        /** The settings to render with, or {@code null} when off. */
+        public ResolvedEsp resolved() { return enabled ? new ResolvedEsp(style, color, tracer) : null; }
     }
 
-    public boolean espEnabled(String entityId, MobEspGroup group) {
-        MobEspSettings own = mobEsp.get(entityId);
-        return own != null && own.enabled != null ? own.enabled : espGroup(group).enabled;
-    }
-
-    public EspStyle espStyle(String entityId, MobEspGroup group) {
-        MobEspSettings own = mobEsp.get(entityId);
-        return own != null && own.style != null ? own.style : espGroup(group).style;
-    }
-
-    public boolean espTracer(String entityId, MobEspGroup group) {
-        MobEspSettings own = mobEsp.get(entityId);
-        return own != null && own.tracer != null ? own.tracer : espGroup(group).tracer;
-    }
-
-    public int espColor(String entityId, MobEspGroup group) {
-        MobEspSettings own = mobEsp.get(entityId);
-        return (own != null && own.color != null ? own.color : espGroup(group).color) | 0xff000000;
-    }
-
-    /** Effective ESP of a dropped item: its own overrides on top of the item entity, or {@code null} when off. */
-    public ResolvedEsp resolveItemEsp(String itemId) {
-        // Same cascade as the itemEsp* getters (item, then item entity, then Objects group), with one lookup per level.
-        Map<String, MobEspSettings> items = itemEsp, overrides = mobEsp;
-        MobEspSettings own = items == null ? null : items.get(itemId);
-        MobEspSettings entity = overrides == null ? null : overrides.get(ITEM_ENTITY);
-        MobEspGroupSettings group = readEspGroup(MobEspGroup.OBJECTS);
+    private static EffectiveEsp cascade(MobEspSettings own, MobEspSettings parent, MobEspGroupSettings group) {
         boolean enabled = own != null && own.enabled != null ? own.enabled
-            : entity != null && entity.enabled != null ? entity.enabled : group.enabled;
-        if (!enabled) return null;
+            : parent != null && parent.enabled != null ? parent.enabled : group.enabled;
         EspStyle style = own != null && own.style != null ? own.style
-            : entity != null && entity.style != null ? entity.style : group.style;
+            : parent != null && parent.style != null ? parent.style : group.style;
         int color = own != null && own.color != null ? own.color
-            : entity != null && entity.color != null ? entity.color : group.color;
+            : parent != null && parent.color != null ? parent.color : group.color;
         boolean tracer = own != null && own.tracer != null ? own.tracer
-            : entity != null && entity.tracer != null ? entity.tracer : group.tracer;
-        return new ResolvedEsp(style == null ? EspStyle.OUTLINE : style, color | 0xff000000, tracer);
+            : parent != null && parent.tracer != null ? parent.tracer : group.tracer;
+        return new EffectiveEsp(enabled, style == null ? EspStyle.OUTLINE : style, color | 0xff000000, tracer);
     }
 
-    public boolean itemEspEnabled(String itemId) {
-        MobEspSettings own = itemEsp.get(itemId);
-        return own != null && own.enabled != null ? own.enabled : espEnabled(ITEM_ENTITY, MobEspGroup.OBJECTS);
+    /** One override entry, read only (see {@link #readEspGroup}). */
+    private static MobEspSettings readOverride(Map<String, MobEspSettings> overrides, String id) {
+        return overrides == null ? null : overrides.get(id);
     }
 
-    public EspStyle itemEspStyle(String itemId) {
-        MobEspSettings own = itemEsp.get(itemId);
-        EspStyle style = own != null && own.style != null ? own.style : espStyle(ITEM_ENTITY, MobEspGroup.OBJECTS);
-        return style == null ? EspStyle.OUTLINE : style;
+    /** A group's own settings. */
+    public EffectiveEsp groupEsp(MobEspGroup group) { return cascade(null, null, readEspGroup(group)); }
+
+    /** A mob's settings: its own overrides on top of its group. */
+    public EffectiveEsp effectiveEsp(String entityId, MobEspGroup group) {
+        return cascade(readOverride(mobEsp, entityId), null, readEspGroup(group));
     }
 
-    public boolean itemEspTracer(String itemId) {
-        MobEspSettings own = itemEsp.get(itemId);
-        return own != null && own.tracer != null ? own.tracer : espTracer(ITEM_ENTITY, MobEspGroup.OBJECTS);
+    /** A dropped item's settings: its own overrides on top of the dropped-item entity. */
+    public EffectiveEsp effectiveItemEsp(String itemId) {
+        return cascade(readOverride(itemEsp, itemId), readOverride(mobEsp, ITEM_ENTITY), readEspGroup(MobEspGroup.OBJECTS));
     }
 
-    public int itemEspColor(String itemId) {
-        MobEspSettings own = itemEsp.get(itemId);
-        return own != null && own.color != null ? own.color | 0xff000000 : espColor(ITEM_ENTITY, MobEspGroup.OBJECTS);
+    /** What a mob's overrides fall back to (its group), or an item's (the dropped-item entity). */
+    public EffectiveEsp inheritedEsp(MobEspGroup group, boolean item) {
+        return item ? effectiveEsp(ITEM_ENTITY, MobEspGroup.OBJECTS) : groupEsp(group);
     }
+
+    /**
+     * Switches a mob's or item's ESP; the override is only kept while it differs from what it
+     * inherits, and an override entry left empty is removed.
+     */
+    public void setEspEnabled(String id, MobEspGroup group, boolean item, boolean enabled) {
+        Map<String, MobEspSettings> overrides = item ? itemEsp : mobEsp;
+        var own = overrides.computeIfAbsent(id, ignored -> new MobEspSettings());
+        own.enabled = enabled == inheritedEsp(group, item).enabled() ? null : enabled;
+        if (own.isEmpty()) overrides.remove(id);
+    }
+
+    /** Effective ESP of one mob, or {@code null} when off. */
+    public ResolvedEsp resolveEsp(String entityId, MobEspGroup group) { return effectiveEsp(entityId, group).resolved(); }
+
+    /** Effective ESP of a dropped item, or {@code null} when off. */
+    public ResolvedEsp resolveItemEsp(String itemId) { return effectiveItemEsp(itemId).resolved(); }
+
+    public boolean espEnabled(String entityId, MobEspGroup group) { return effectiveEsp(entityId, group).enabled(); }
+    public EspStyle espStyle(String entityId, MobEspGroup group) { return effectiveEsp(entityId, group).style(); }
+    public boolean espTracer(String entityId, MobEspGroup group) { return effectiveEsp(entityId, group).tracer(); }
+    public int espColor(String entityId, MobEspGroup group) { return effectiveEsp(entityId, group).color(); }
+
+    public boolean itemEspEnabled(String itemId) { return effectiveItemEsp(itemId).enabled(); }
+    public EspStyle itemEspStyle(String itemId) { return effectiveItemEsp(itemId).style(); }
+    public boolean itemEspTracer(String itemId) { return effectiveItemEsp(itemId).tracer(); }
+    public int itemEspColor(String itemId) { return effectiveItemEsp(itemId).color(); }
 
     /** Removes every per-mob override of the given group's mobs; returns how many mobs changed. */
     public int clearEspOverrides(java.util.function.Predicate<String> inGroup) {

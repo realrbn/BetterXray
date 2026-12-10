@@ -87,17 +87,15 @@ public final class MobEspScreen extends Screen {
         var range = RangeSlider.esp();
         range.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_range")));
         int rangeY = footerY - GuiLayout.BUTTON_HEIGHT - metrics.rowGap;
-        if (MobEspRenderer.FAR_TRACKING_TARGET) {
-            var far = Button.builder(farLabel(), b -> {
-                var config = XRayConfigManager.get();
-                config.mobEspFullViewDistance = !config.mobEspFullViewDistance;
-                XRayConfigManager.save();
-                b.setMessage(farLabel());
-            }).build();
-            far.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_full_view_distance")));
-            GuiLayout.row((width - footerWidth) / 2, rangeY, footerWidth, range, far);
-            addRenderableWidget(far);
-        } else GuiLayout.row((width - footerWidth) / 2, rangeY, footerWidth, range);
+        var far = Button.builder(farLabel(), b -> {
+            var config = XRayConfigManager.get();
+            config.mobEspFullViewDistance = !config.mobEspFullViewDistance;
+            XRayConfigManager.save();
+            b.setMessage(farLabel());
+        }).build();
+        far.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_full_view_distance")));
+        GuiLayout.row((width - footerWidth) / 2, rangeY, footerWidth, range, far);
+        addRenderableWidget(far);
         if (list != null) scroll = GuiLayout.scrollAmount(list);
         list = addRenderableWidget(new MobList(minecraft, contentWidth,
             Math.max(0, rangeY - ListScreens.listGap(metrics) - y), y, ListScreens.rowHeight(metrics)));
@@ -158,16 +156,13 @@ public final class MobEspScreen extends Screen {
         return Component.translatable(enabledOnly ? "button.betterxray.esp_selected" : "button.betterxray.all_mobs");
     }
     private static Component tracersLabel() {
-        return Component.translatable("button.betterxray.esp_tracers_master",
-            Component.translatable(XRayConfigManager.get().mobEspTracersEnabled ? "options.on" : "options.off"));
+        return Labels.state("button.betterxray.esp_tracers_master", XRayConfigManager.get().mobEspTracersEnabled);
     }
     private static Component farLabel() {
-        return Component.translatable("button.betterxray.esp_full_view_distance",
-            Component.translatable(XRayConfigManager.get().mobEspFullViewDistance ? "options.on" : "options.off"));
+        return Labels.state("button.betterxray.esp_full_view_distance", XRayConfigManager.get().mobEspFullViewDistance);
     }
     private static Component masterLabel() {
-        return Component.translatable("button.betterxray.esp_master",
-            Component.translatable(XRayConfigManager.get().mobEspEnabled ? "options.on" : "options.off"));
+        return Labels.state("button.betterxray.esp_master", XRayConfigManager.get().mobEspEnabled);
     }
     private static Component collapseLabel() {
         return Component.translatable(COLLAPSED.isEmpty() ? "button.betterxray.collapse_all" : "button.betterxray.expand_all");
@@ -285,12 +280,7 @@ public final class MobEspScreen extends Screen {
             void drawToggle(GuiGraphicsExtractor g, boolean enabled, int color, boolean hovered) {
                 int x0 = toggleLeft(), x1 = contentRight() - 2;
                 int y0 = contentYMiddle() - 8, y1 = contentYMiddle() + 8;
-                if (GlassTheme.ENABLED) {
-                    GlassTheme.toggle(g, x0, y0, x1, y1, enabled, color, hovered);
-                } else {
-                    g.fill(x0, y0, x1, y1, enabled ? 0xa0205a33 : 0xa0000000);
-                    g.outline(x0, y0, x1 - x0, y1 - y0, hovered ? 0xffffffff : enabled ? color : 0xff707070);
-                }
+                GlassTheme.toggle(g, x0, y0, x1, y1, enabled, color, hovered);
                 Component label = toggleLabel(enabled);
                 g.text(minecraft.font, label, (x0 + x1 - minecraft.font.width(label)) / 2, contentYMiddle() - 4,
                     enabled ? 0xffffffff : 0xffaaaaaa);
@@ -353,13 +343,8 @@ public final class MobEspScreen extends Screen {
                 var font = minecraft.font;
                 var setting = settings();
                 int x = contentX(), y = contentY();
-                if (GlassTheme.ENABLED) {
-                    GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0xffffff);
-                    GlassTheme.surface(g, x + 1, y + 3, x + 3, contentBottom() - 3, 1, setting.color, setting.color, 0, 0);
-                } else {
-                    g.fill(x, y, contentRight(), contentBottom(), 0x40ffffff);
-                    g.fill(x, y, x + 2, contentBottom(), setting.color);
-                }
+                GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0xffffff);
+                GlassTheme.surface(g, x + 1, y + 3, x + 3, contentBottom() - 3, 1, setting.color, setting.color, 0, 0);
                 boolean twoLines = contentHeight() >= 24;
                 int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
                 g.text(font, collapsed() ? "▶" : "▼", x + 4, contentYMiddle() - 4, 0xffdddddd);
@@ -450,11 +435,7 @@ public final class MobEspScreen extends Screen {
                 return super.primaryClick(mouseX, mouseY);
             }
             @Override void toggle() {
-                var config = XRayConfigManager.get();
-                boolean target = !enabled();
-                var own = config.mobEsp.computeIfAbsent(id, ignored -> new XRayConfig.MobEspSettings());
-                own.enabled = target == config.espGroup(group).enabled ? null : target;
-                if (own.isEmpty()) config.mobEsp.remove(id);
+                XRayConfigManager.get().setEspEnabled(id, group, false, !enabled());
                 rowChanged();
             }
             @Override void open() {
@@ -477,10 +458,7 @@ public final class MobEspScreen extends Screen {
                 boolean enabled = enabled();
                 int color = config.espColor(id, group);
                 if (hasItems()) g.text(font, "▶", contentX() + 1, contentYMiddle() - 4, 0xffdddddd);
-                if (enabled) {
-                    if (GlassTheme.ENABLED) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
-                    else g.fill(x, y, contentRight(), contentBottom(), 0x4038ae65);
-                }
+                if (enabled) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
                 boolean twoLines = contentHeight() >= 24;
                 int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
                 g.fill(x + 4, contentYMiddle() - 5, x + 14, contentYMiddle() + 5, color);
@@ -545,11 +523,7 @@ public final class MobEspScreen extends Screen {
 
             /** Flips the effective state; an override is only kept when it differs from the item entity. */
             @Override void toggle() {
-                var config = XRayConfigManager.get();
-                boolean target = !enabled();
-                var own = config.itemEsp.computeIfAbsent(id, ignored -> new XRayConfig.MobEspSettings());
-                own.enabled = target == config.espEnabled(XRayConfig.ITEM_ENTITY, MobEspGroup.OBJECTS) ? null : target;
-                if (own.isEmpty()) config.itemEsp.remove(id);
+                XRayConfigManager.get().setEspEnabled(id, MobEspGroup.OBJECTS, true, !enabled());
                 rowChanged();
             }
             @Override void open() {
@@ -570,10 +544,7 @@ public final class MobEspScreen extends Screen {
                 int x = contentX() + (itemsOnly ? 0 : 2 * INDENT), y = contentY();
                 boolean enabled = enabled();
                 int color = config.itemEspColor(id);
-                if (enabled) {
-                    if (GlassTheme.ENABLED) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
-                    else g.fill(x, y, contentRight(), contentBottom(), 0x4038ae65);
-                }
+                if (enabled) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
                 boolean twoLines = contentHeight() >= 24;
                 int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
                 g.fill(x + 4, contentYMiddle() - 5, x + 14, contentYMiddle() + 5, color);

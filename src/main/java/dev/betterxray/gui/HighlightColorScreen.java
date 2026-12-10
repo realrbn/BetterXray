@@ -45,7 +45,7 @@ public final class HighlightColorScreen extends Screen {
     private void putColor(int color) { config().highlightBlockColors.put(id, color | 0xff000000); }
 
     private Component colorLabel() {
-        Component name = MobEspSettingsScreen.colorName(color());
+        Component name = Labels.colorName(color());
         return Component.translatable("option.betterxray.esp_color",
             inherits() ? Component.translatable("option.betterxray.highlight_inherit", name) : name);
     }
@@ -87,9 +87,7 @@ public final class HighlightColorScreen extends Screen {
     private GuiLayout.Panel buildControls(int width, GuiLayout metrics) {
         var panel = new GuiLayout.Panel(width);
         colorButton = Button.builder(colorLabel(), b -> {
-            int current = color(), index = -1;
-            for (int i = 0; i < MobEspSettingsScreen.COLORS.length; i++) if (MobEspSettingsScreen.COLORS[i] == current) index = i;
-            setColor(MobEspSettingsScreen.COLORS[(index + 1) % MobEspSettingsScreen.COLORS.length]);
+            setColor(Labels.nextColor(color()));
             rebuildWidgets();
         }).build();
         colorButton.setTooltip(Tooltip.create(Component.translatable("option.betterxray.esp_color_hint")));

@@ -241,7 +241,7 @@ public final class XRayClient {
         espKey = registerKey("key.betterxray.esp", InputConstants.KEY_J, category);
         espTracersKey = registerKey("key.betterxray.esp_tracers", InputConstants.KEY_K, category);
         caveFindKey = registerKey("key.betterxray.cave_find", InputConstants.KEY_U, category);
-        if (XRayState.WIREFRAME_TARGET) wireframeKey = registerKey("key.betterxray.wireframe", InputConstants.UNKNOWN.getValue(), category);
+        wireframeKey = registerKey("key.betterxray.wireframe", InputConstants.UNKNOWN.getValue(), category);
         //? if fabric && <1.21.11 {
         /*WorldRenderEvents.LAST.register(XRayClient::renderOverlays);
         dev.betterxray.render.BlockEntityBuffers.registerShader();
@@ -258,14 +258,7 @@ public final class XRayClient {
             keyMappingsNeedSave = false;
         }
         RendererCompatibility.tick();
-        while (toggleKey.consumeClick()) {
-            RendererCompatibility.refresh();
-            XRayConfigManager.get().enabled = !XRayConfigManager.get().enabled;
-            XRayRenderController.apply();
-            if (client.player != null) Mc.overlay(client, XRayState.supported()
-                ? Component.translatable("message.betterxray.xray", Component.translatable(XRayState.get().enabled() ? "options.on" : "options.off"))
-                : Component.translatable("message.betterxray.unavailable"));
-        }
+        while (toggleKey.consumeClick()) feedback(client, Switches.setXRay(!XRayConfigManager.get().enabled));
         while (fullbrightKey.consumeClick()) {
             // Keyboard presses are handled at the input event so L remains reliable
             // when another Minecraft control uses the same default key. Mouse-bound
@@ -350,80 +343,21 @@ public final class XRayClient {
         return false;
     }
 
-    private static void toggleFullbright(Minecraft client) {
-        var xrayConfig = XRayConfigManager.get();
-        xrayConfig.fullbright = !xrayConfig.fullbright;
-        XRayConfigManager.save();
-        if (client.player != null) Mc.overlay(client, Component.translatable(
-            "message.betterxray.fullbright", Component.translatable(xrayConfig.fullbright ? "options.on" : "options.off")));
+    /** Hotkey feedback above the hotbar, while in a world. */
+    private static void feedback(Minecraft client, Component message) {
+        if (client.player != null) Mc.overlay(client, message);
     }
 
-    private static void toggleHighlight(Minecraft client) {
-        var config = XRayConfigManager.get();
-        config.highlightEnabled = !config.highlightEnabled;
-        XRayConfigManager.save();
-        if (client.player != null) Mc.overlay(client, Component.translatable(
-            "message.betterxray.highlight", Component.translatable(config.highlightEnabled ? "options.on" : "options.off")));
-    }
+    private static void toggleFullbright(Minecraft client) { feedback(client, Switches.setFullbright(!XRayConfigManager.get().fullbright)); }
+    private static void toggleHighlight(Minecraft client) { feedback(client, Switches.setHighlight(!XRayConfigManager.get().highlightEnabled)); }
+    private static void toggleTracers(Minecraft client) { feedback(client, Switches.setTracers(!XRayConfigManager.get().tracersEnabled)); }
+    public static void toggleEsp(Minecraft client) { feedback(client, Switches.setEsp(!XRayConfigManager.get().mobEspEnabled)); }
+    public static void toggleEspTracers(Minecraft client) { feedback(client, Switches.setEspTracers(!XRayConfigManager.get().mobEspTracersEnabled)); }
+    public static void toggleWireframe(Minecraft client) { feedback(client, Switches.setWireframe(!XRayConfigManager.get().wireframe)); }
 
-    private static void toggleTracers(Minecraft client) {
-        var config = XRayConfigManager.get();
-        config.tracersEnabled = !config.tracersEnabled;
-        XRayConfigManager.save();
-        if (client.player != null) Mc.overlay(client, Component.translatable(
-            "message.betterxray.tracers", Component.translatable(config.tracersEnabled ? "options.on" : "options.off")));
-    }
-
-    /** Master switch for mob/player ESP; the per-group and per-mob choices are kept. */
-    public static void toggleEsp(Minecraft client) {
-        var config = XRayConfigManager.get();
-        config.mobEspEnabled = !config.mobEspEnabled;
-        XRayConfigManager.save();
-        if (client.player != null) Mc.overlay(client, Component.translatable(
-            "message.betterxray.esp", Component.translatable(config.mobEspEnabled ? "options.on" : "options.off")));
-    }
-
-    /** Cave-Find on/off; rebuilds the meshes like the X-Ray switch. */
     public static void toggleCaveFind(Minecraft client) {
-        if (!XRayState.caveFindAvailable()) {
-            if (client.player != null) Mc.overlay(client, Component.translatable("message.betterxray.cave_find_dimension"));
-            return;
-        }
-        RendererCompatibility.refresh();
-        var config = XRayConfigManager.get();
-        config.caveFind = !config.caveFind;
-        XRayRenderController.apply();
-        if (client.player != null) Mc.overlay(client, XRayState.supported()
-            ? Component.translatable("message.betterxray.cave_find", Component.translatable(config.caveFind ? "options.on" : "options.off"))
-            : Component.translatable("message.betterxray.unavailable"));
-    }
-
-    /**
-     * Wireframe mode on/off; rebuilds the meshes while the X-Ray view is on (the line opacity is
-     * meshed into the terrain). The switch is kept while X-Ray and Cave-Find are off.
-     */
-    public static void toggleWireframe(Minecraft client) {
-        RendererCompatibility.refresh();
-        var config = XRayConfigManager.get();
-        config.wireframe = !config.wireframe;
-        XRayRenderController.apply();
-        if (client.player != null) Mc.overlay(client, wireframeMessage(config.wireframe));
-    }
-
-    /** Feedback for switching the Wireframe mode, with the reason when it cannot be drawn right now. */
-    public static Component wireframeMessage(boolean on) {
-        if (on && XRayState.wireframeUnavailable()) return Component.translatable("message.betterxray.wireframe_device");
-        if (on && XRayState.faintUnsupported()) return Component.translatable("message.betterxray.wireframe_shader");
-        return Component.translatable("message.betterxray.wireframe", Component.translatable(on ? "options.on" : "options.off"));
-    }
-
-    /** Master switch for the ESP tracers; which groups and mobs get one is kept. */
-    public static void toggleEspTracers(Minecraft client) {
-        var config = XRayConfigManager.get();
-        config.mobEspTracersEnabled = !config.mobEspTracersEnabled;
-        XRayConfigManager.save();
-        if (client.player != null) Mc.overlay(client, Component.translatable(
-            "message.betterxray.esp_tracers", Component.translatable(config.mobEspTracersEnabled ? "options.on" : "options.off")));
+        Component blocked = Switches.caveFindBlocked();
+        feedback(client, blocked != null ? blocked : Switches.setCaveFind(!XRayConfigManager.get().caveFind));
     }
 
     public static void addTargetedBlock(net.minecraft.client.Minecraft client) {

@@ -29,7 +29,7 @@ public abstract class TranslucentDepthMixin {
     private void xray$restore(CallbackInfo ci) {
         if ((Object)this == RenderType.translucent()) {
             RenderSystem.depthMask(true);
-            if (XRayState.WIREFRAME_TARGET) RenderSystem.polygonMode(1032, 6914);
+            RenderSystem.polygonMode(1032, 6914);
         }
     }
 }

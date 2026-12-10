@@ -28,7 +28,7 @@ public final class PresetTransferTest implements FabricClientGameTest {
         + "[\"minecraft:gold_block\",\"#c:ores\",\"nope:not_a_block\",\"Bad Entry!\",5,null,\"IRON_ORE\"]}";
 
     @Override public void runTest(ClientGameTestContext context) {
-        if (TestCompat.skip(this) || !PresetTransfer.TARGET) return;
+        if (TestCompat.skip(this)) return;
         if (System.getProperty("betterxray.test.persistence") != null) return;
         context.runOnClient(client -> {
             XRayConfigManager.reset();

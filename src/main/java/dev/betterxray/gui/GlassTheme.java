@@ -14,9 +14,6 @@ import net.minecraft.network.chat.Component;
  * these painters while a Better X-Ray screen is open ({@link #active()}).</p>
  */
 public final class GlassTheme {
-    /** Switches the whole theme (painters and Glass*Mixins); false restores the vanilla look. */
-    public static final boolean ENABLED = true;
-
     /** Accent (iOS-like system blue/cyan). */
     public static final int ACCENT = 0xff5ac8fa;
     public static final int TEXT = 0xffffffff;
@@ -27,12 +24,12 @@ public final class GlassTheme {
 
     /** True while one of the Better X-Ray screens is the current screen. */
     public static boolean active() {
-        return ENABLED && owns(dev.betterxray.compat.Mc.screen());
+        return owns(dev.betterxray.compat.Mc.screen());
     }
 
     /** True for the Better X-Ray screens. */
     public static boolean owns(Object screen) {
-        return ENABLED && screen != null && screen.getClass().getName().startsWith("dev.betterxray.gui.");
+        return screen != null && screen.getClass().getName().startsWith("dev.betterxray.gui.");
     }
 
     /**
@@ -48,7 +45,7 @@ public final class GlassTheme {
     /** Screen title; with the theme it gets a short accent bar underneath. */
     public static void title(GuiGraphicsExtractor g, Font font, Component title, int centerX, int y) {
         g.centeredText(font, title, centerX, y, TEXT);
-        if (ENABLED) surface(g, centerX - 12, y + font.lineHeight + 1, centerX + 12, y + font.lineHeight + 3, 1, ACCENT, ACCENT, 0, 0);
+        surface(g, centerX - 12, y + font.lineHeight + 1, centerX + 12, y + font.lineHeight + 3, 1, ACCENT, ACCENT, 0, 0);
     }
 
     /** Full-screen tint drawn over the blurred world or panorama. */

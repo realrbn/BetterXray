@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
+import static dev.betterxray.gui.Labels.state;
 
 /**
  * Structure Finder settings and structure picker. One row per structure set; a
@@ -31,9 +32,6 @@ public final class StructureScreen extends Screen {
         this.parent = parent;
     }
 
-    private static Component state(String key, boolean enabled) {
-        return Component.translatable(key, Component.translatable(enabled ? "options.on" : "options.off"));
-    }
 
     @Override protected void init() {
         var config = XRayConfigManager.get();
@@ -103,7 +101,7 @@ public final class StructureScreen extends Screen {
         /*renderBackground(g);*/
         super.extractRenderState(g, mx, my, delta);
         GlassTheme.title(g, font, title, width / 2, titleY);
-        g.centeredText(font, info(), width / 2, infoY, GlassTheme.ENABLED ? GlassTheme.TEXT_MUTED : 0xffaaaaaa);
+        g.centeredText(font, info(), width / 2, infoY, GlassTheme.TEXT_MUTED);
     }
 
     @Override public void onClose() { XRayConfigManager.save(); Mc.setScreen(minecraft, parent); }
@@ -162,13 +160,8 @@ public final class StructureScreen extends Screen {
             @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {
                 int x = contentX(), y = contentY();
                 boolean selected = selected();
-                if (GlassTheme.ENABLED) {
-                    if (selected) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), GlassTheme.ACCENT);
-                    GlassTheme.checkbox(g, minecraft.font, x + 4, y + (contentHeight() - 14) / 2, 14, selected, hovered);
-                } else {
-                    if (selected) g.fill(x, y, contentRight(), contentBottom(), 0x4038ae65);
-                    g.text(minecraft.font, selected ? "[x]" : "[ ]", x + 3, y + (contentHeight() - 8) / 2, selected ? 0xff8dffac : 0xffaaaaaa);
-                }
+                if (selected) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), GlassTheme.ACCENT);
+                GlassTheme.checkbox(g, minecraft.font, x + 4, y + (contentHeight() - 14) / 2, 14, selected, hovered);
                 // Box color of this structure in the world.
                 int sy = contentYMiddle() - 6;
                 g.fill(x + 29, sy, x + 41, sy + 12, group.color());
@@ -176,7 +169,7 @@ public final class StructureScreen extends Screen {
                 int textWidth = contentWidth() - 56;
                 g.text(minecraft.font, minecraft.font.plainSubstrByWidth(group.name().getString(), textWidth), x + 50, textTop, 0xffffffff);
                 g.text(minecraft.font, minecraft.font.plainSubstrByWidth(details, textWidth), x + 50, textTop + 13,
-                    GlassTheme.ENABLED ? GlassTheme.TEXT_MUTED : 0xffaaaaaa);
+                    GlassTheme.TEXT_MUTED);
             }
 
             @Override protected boolean primaryClick(double mouseX, double mouseY) {

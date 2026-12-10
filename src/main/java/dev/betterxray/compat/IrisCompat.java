@@ -111,14 +111,14 @@ public final class IrisCompat {
         catch (LinkageError e) { broken = true; return false; }
     }
 
+    /** Iris is installed on a target with shader support (Fabric 26.3+). */
+    public static boolean available() { return PRESENT; }
+
     /**
      * Experimental: Sodium terrain programs are patched (iris/IrisPatcherMixin)
      * so faint quads can carry their opacity past {@code separateAo}. Only the config switch; the
      * shaders follow it after {@link #reloadShaders}.
      */
-    /** Iris is installed on a target with shader support (Fabric 26.3+). */
-    public static boolean available() { return PRESENT; }
-
     public static boolean opacityPatch() {
         return PRESENT && !broken && dev.betterxray.config.XRayConfigManager.get().shaderOpacityPatch;
     }

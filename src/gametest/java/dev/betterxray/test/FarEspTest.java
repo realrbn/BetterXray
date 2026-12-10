@@ -18,7 +18,7 @@ public final class FarEspTest implements FabricClientGameTest {
     private static final int DISTANCE = 160;
 
     @Override public void runTest(ClientGameTestContext context) {
-        if (TestCompat.skip(this) || !MobEspRenderer.FAR_TRACKING_TARGET) return;
+        if (TestCompat.skip(this)) return;
         if (System.getProperty("betterxray.test.persistence") != null) return;
         int renderDistance = context.computeOnClient(client -> client.options.renderDistance().get());
         context.runOnClient(client -> client.options.renderDistance().set(12));
