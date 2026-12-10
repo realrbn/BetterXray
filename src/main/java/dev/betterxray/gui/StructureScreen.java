@@ -72,7 +72,7 @@ public final class StructureScreen extends Screen {
         addRenderableWidget(search);
         addRenderableWidget(filter);
 
-        list = addRenderableWidget(new StructureList(minecraft, contentWidth, Math.max(0, footerY - ListScreens.listGap(m) - y),
+        list = addRenderableWidget(new StructureList(this, minecraft, contentWidth, Math.max(0, footerY - ListScreens.listGap(m) - y),
             y, ListScreens.rowHeight(m)));
         list.placeAt(left);
         search.setResponder(value -> { query = value; refresh(); });
@@ -108,10 +108,15 @@ public final class StructureScreen extends Screen {
 
     private static final class StructureList extends SelectionList<StructureList.Row> {
         private static final int ROW_INSET = 12;
+        /** Width of the clickable color square at the right end of a row. */
+        private static final int COLOR_AREA = 22;
         private final java.util.List<Row> rows;
+        /** Parent of the color screen. */
+        private final Screen screen;
 
-        StructureList(Minecraft minecraft, int width, int height, int top, int rowHeight) {
+        StructureList(Screen screen, Minecraft minecraft, int width, int height, int top, int rowHeight) {
             super(minecraft, width, height, top, rowHeight);
+            this.screen = screen;
             rows = StructureFinder.groups().stream().map(Row::new).toList();
         }
 
@@ -152,9 +157,13 @@ public final class StructureScreen extends Screen {
                 XRayConfigManager.save();
             }
 
+            void openColor() { Mc.setScreen(minecraft, new HighlightColorScreen(screen, group)); }
+
             @Override public Component getNarration() {
                 return Component.literal(group.name().getString() + ", " + details + ", "
-                    + Component.translatable(selected() ? "narration.betterxray.selected" : "narration.betterxray.not_selected").getString());
+                    + Component.translatable(selected() ? "narration.betterxray.selected" : "narration.betterxray.not_selected").getString()
+                    + ", " + Component.translatable(group.hasOwnColor()
+                        ? "label.betterxray.highlight_own_color" : "label.betterxray.structure_default_color").getString());
             }
 
             @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {
@@ -162,26 +171,31 @@ public final class StructureScreen extends Screen {
                 boolean selected = selected();
                 if (selected) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), GlassTheme.ACCENT);
                 GlassTheme.checkbox(g, minecraft.font, x + 4, y + (contentHeight() - 14) / 2, 14, selected, hovered);
-                // Box color of this structure in the world.
-                int sy = contentYMiddle() - 6;
-                g.fill(x + 29, sy, x + 41, sy + 12, group.color());
+                // Box color of this structure in the world; click it to change. Outlined white when it is an own color.
+                int sx = contentRight() - COLOR_AREA + 5, sy = contentYMiddle() - 6;
+                boolean own = group.hasOwnColor();
+                if (own) g.outline(sx - 2, sy - 2, 16, 16, 0xffffffff);
+                else if (hovered) g.outline(sx - 2, sy - 2, 16, 16, 0xff888888);
+                g.fill(sx, sy, sx + 12, sy + 12, group.color());
+                String second = own ? details + "  ·  " + Component.translatable("label.betterxray.highlight_own_color").getString() : details;
                 int textTop = y + Math.max(0, (contentHeight() - 22) / 2);
-                int textWidth = contentWidth() - 56;
-                g.text(minecraft.font, minecraft.font.plainSubstrByWidth(group.name().getString(), textWidth), x + 50, textTop, 0xffffffff);
-                g.text(minecraft.font, minecraft.font.plainSubstrByWidth(details, textWidth), x + 50, textTop + 13,
+                int textWidth = contentWidth() - 29 - COLOR_AREA;
+                g.text(minecraft.font, minecraft.font.plainSubstrByWidth(group.name().getString(), textWidth), x + 25, textTop, 0xffffffff);
+                g.text(minecraft.font, minecraft.font.plainSubstrByWidth(second, textWidth), x + 25, textTop + 13,
                     GlassTheme.TEXT_MUTED);
             }
 
             @Override protected boolean primaryClick(double mouseX, double mouseY) {
                 setSelected(this);
-                toggle();
+                if (mouseX >= contentRight() - COLOR_AREA) openColor();
+                else toggle();
                 return true;
             }
 
             @Override protected boolean keyInput(Keys keys) {
-                if (!keys.selection()) return false;
-                toggle();
-                return true;
+                if (keys.selection()) { toggle(); return true; }
+                if (keys.right()) { openColor(); return true; }
+                return false;
             }
         }
     }

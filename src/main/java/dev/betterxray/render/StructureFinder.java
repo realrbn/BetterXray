@@ -56,7 +56,14 @@ public final class StructureFinder {
      * One picker row: the structures of one structure set (all village variants, all abandoned
      * camps, …). A set that mixes kinds (nether_complexes: fortress and bastion) gives one row per kind.
      */
-    public record Group(String key, Component name, List<String> structures, int color) {}
+    public record Group(String key, Component name, List<String> structures, int defaultColor) {
+        /** Box and tracer color: the configured one, else the generated default. */
+        public int color() {
+            Integer own = XRayConfigManager.get().structureColors.get(key);
+            return own != null ? own | 0xff000000 : defaultColor;
+        }
+        public boolean hasOwnColor() { return XRayConfigManager.get().structureColors.containsKey(key); }
+    }
 
     /** A structure start near the player; {@code center} is the tracer target. */
     public record Found(Group group, AABB bounds, Vec3 center) {}

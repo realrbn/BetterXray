@@ -69,6 +69,8 @@ public final class XRayConfig {
     public boolean structureTracersEnabled = false;
     /** Structures the finder shows, keyed by structure registry ID (worldgen, read from the integrated server). */
     public Set<String> structures = new LinkedHashSet<>();
+    /** Own box/tracer colors of structure groups, keyed by group key; groups without one keep their generated color. */
+    public Map<String, Integer> structureColors = new LinkedHashMap<>();
     /**
      * Per-mob ESP overrides, keyed by entity registry ID. Independent of X-Ray and block
      * highlighting. A {@code null} field inherits the value of the mob's {@link MobEspGroup}.
@@ -338,6 +340,9 @@ public final class XRayConfig {
         highlightBlocks.remove(null);
         if (structures == null) structures = new LinkedHashSet<>();
         structures.remove(null);
+        if (structureColors == null) structureColors = new LinkedHashMap<>();
+        structureColors.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
+        structureColors.replaceAll((key, color) -> color | 0xff000000);
         if (hideMobs == null) hideMobs = HideMobs.OFF;
         highlightColor |= 0xff000000;
         if (highlightBlockColors == null) highlightBlockColors = new LinkedHashMap<>();
