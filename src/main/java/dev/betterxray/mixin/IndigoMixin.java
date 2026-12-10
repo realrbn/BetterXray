@@ -21,11 +21,14 @@ public abstract class IndigoMixin {
     @Shadow private BlockPos pos;
     /** Cave-Find: the quad being transformed faces underground air (one renderer per meshing thread). */
     @Unique private boolean xray$cave;
+    /** The block of the quad being transformed is selected; decided once per quad at its head. */
+    @Unique private boolean xray$selected;
 
     @Inject(method = "transform", at = @At("HEAD"))
     private void xray$light(MutableQuadView quad, CallbackInfoReturnable<Boolean> cir) {
         xray$cave = false;
-        if (XRayState.selected(blockState)) {
+        xray$selected = XRayState.selected(blockState);
+        if (xray$selected) {
             quad.ambientOcclusion(TriState.FALSE);
             quad.emissive(true);
         } else if (XRayState.caveFace(level, pos, quad.cullFace() != null ? quad.cullFace() : quad.nominalFace())) {
@@ -41,7 +44,7 @@ public abstract class IndigoMixin {
     @Inject(method = "transform", at = @At("RETURN"), cancellable = true)
     private void xray$quad(MutableQuadView quad, CallbackInfoReturnable<Boolean> cir) {
         if (!XRayState.enabled() || !cir.getReturnValueZ()) return;
-        if (XRayState.selected(blockState)) {
+        if (xray$selected) {
             for (int i = 0; i < 4; i++) {
                 quad.lightmap(i, Mc.FULL_BRIGHT);
                 quad.color(i, quad.color(i) | 0xff000000);
@@ -156,6 +159,8 @@ public abstract class IndigoMixin {
     @Shadow(remap = false) @Final protected BlockRenderInfo blockInfo;
     /^* Cave-Find: the quad in renderQuad faces underground air (one context per meshing thread). ^/
     @Unique private boolean xray$cave;
+    /^* The quad in renderQuad belongs to a selected terrain block; decided once per quad at its head. ^/
+    @Unique private boolean xray$selected;
 
     private boolean xray$terrain() {
         return XRayState.enabled() && (Object)this instanceof TerrainRenderContext && blockInfo.blockState != null;
@@ -163,7 +168,9 @@ public abstract class IndigoMixin {
 
     @Inject(method = "renderQuad", at = @At("HEAD"), cancellable = true, remap = false)
     private void xray$hide(CallbackInfo ci, @Local(argsOnly = true) MutableQuadViewImpl quad) {
-        boolean deselected = xray$terrain() && !XRayState.selected(blockInfo.blockState);
+        boolean terrain = xray$terrain();
+        xray$selected = terrain && XRayState.selected(blockInfo.blockState);
+        boolean deselected = terrain && !xray$selected;
         xray$cave = deselected && XRayState.caveFace(blockInfo.blockView, blockInfo.blockPos,
             quad.cullFace() != null ? quad.cullFace() : quad.nominalFace());
         if (deselected && !xray$cave && XRayState.hideTerrain()) ci.cancel();
@@ -184,12 +191,12 @@ public abstract class IndigoMixin {
 
     @ModifyArg(method = "renderQuad", remap = false, index = AO_ARG, at = @At(value = "INVOKE", target = SHADE, remap = false))
     private boolean xray$noAo(boolean ao) {
-        return ao && !(xray$terrain() && XRayState.selected(blockInfo.blockState));
+        return ao && !xray$selected;
     }
 
     @ModifyArg(method = "renderQuad", remap = false, index = EMISSIVE_ARG, at = @At(value = "INVOKE", target = SHADE, remap = false))
     private boolean xray$emissive(boolean emissive) {
-        return emissive || (xray$terrain() && (xray$cave || XRayState.selected(blockInfo.blockState)));
+        return emissive || xray$cave || xray$selected;
     }
 
     @WrapOperation(method = "renderQuad", remap = false, at = @At(value = "INVOKE", remap = true,
@@ -197,10 +204,9 @@ public abstract class IndigoMixin {
     private VertexConsumer xray$buffer(net.fabricmc.fabric.impl.client.indigo.renderer.render.AbstractBlockRenderContext self, RenderType layer,
                                        Operation<VertexConsumer> original) {
         if (!xray$terrain()) return original.call(self, layer);
-        boolean selected = XRayState.selected(blockInfo.blockState);
         if (xray$cave) return new XRayVertexConsumer(original.call(self, layer), true);
-        VertexConsumer buffer = original.call(self, selected ? layer : RenderType.translucent());
-        return new XRayVertexConsumer(buffer, selected);
+        VertexConsumer buffer = original.call(self, xray$selected ? layer : RenderType.translucent());
+        return new XRayVertexConsumer(buffer, xray$selected);
     }
 }
 *///?}

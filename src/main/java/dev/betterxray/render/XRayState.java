@@ -35,7 +35,6 @@ public final class XRayState {
      * translucent terrain layer (before).
      */
     public static final boolean WIREFRAME_TARGET = true;
-    private static volatile Snapshot current = new Snapshot(false, false, .15f, true, true, Set.of(), false, 1f);
     private static volatile boolean wireframeUnavailable;
     private static volatile boolean supported = true;
     private static volatile boolean faintUnsupported;
@@ -53,7 +52,37 @@ public final class XRayState {
         caveFindDimension = value;
         return true;
     }
-    public static Snapshot get() { return current; }
+    public static Snapshot get() { return view.snapshot(); }
+
+    /**
+     * The published snapshot plus everything the meshing derives from it and the renderer state,
+     * computed once per change ({@link #publish}, the setters) instead of per quad or vertex.
+     * {@code alphas[a]} is source alpha {@code a} scaled by {@code terrainOpacity}, already shifted
+     * into the alpha byte.
+     */
+    private record View(Snapshot snapshot, boolean enabled, boolean caveFind, boolean selecting, boolean wireframe,
+                        boolean hideTerrain, boolean hideFaintModels, float terrainOpacity, int[] alphas, int[] modelAlphas) {}
+    private static volatile View view = derive(new Snapshot(false, false, .15f, true, true, Set.of(), false, 1f));
+
+    private static View derive(Snapshot s) {
+        boolean enabled = supported && s.active();
+        boolean noFaint = noFaintTerrain();
+        boolean wireframe = enabled && s.wireframe() && !wireframeUnavailable && !noFaint;
+        float terrainOpacity = wireframe ? Math.min(s.wireframeOpacity(), MAX_LINE_OPACITY) : s.opacity();
+        return new View(s, enabled, supported && s.caveFind(), supported && s.enabled(), wireframe,
+            enabled && (noFaint || (s.opacity() <= 0f && !wireframe)),
+            enabled && (s.opacity() <= 0f || faintUnsupported),
+            terrainOpacity, alphaTable(terrainOpacity), alphaTable(s.opacity()));
+    }
+
+    private static int[] alphaTable(float opacity) {
+        int[] table = new int[256];
+        for (int a = 0; a < 256; a++) table[a] = Math.round(a * opacity) << 24;
+        return table;
+    }
+
+    /** Recomputes the derived view after a renderer state change (shader reload, device, compatibility). */
+    public static synchronized void refresh() { view = derive(view.snapshot()); }
 
     /**
      * The terrain meshes of both snapshots are the same: both have the X-Ray view off, or every
@@ -78,13 +107,16 @@ public final class XRayState {
                 b.wireframe(), b.wireframeOpacity()));
     }
     /** True while the X-Ray view is meshed: X-Ray, Cave-Find or both are on. */
-    public static boolean enabled() { return supported && current.active(); }
-    public static boolean caveFind() { return supported && current.caveFind(); }
+    public static boolean enabled() { return view.enabled(); }
+    public static boolean caveFind() { return view.caveFind(); }
     /**
      * Block of the active preset while the X-Ray switch is on. Cave-Find alone only shows caves:
      * preset blocks are then ordinary terrain (a cave wall, faint or hidden like the rest).
      */
-    public static boolean selected(BlockState state) { return supported && current.enabled() && current.selected(state); }
+    public static boolean selected(BlockState state) {
+        View v = view;
+        return v.selecting() && v.snapshot().selected(state);
+    }
     /**
      * Selected blocks keep the faces the renderer would cull (ores enclosed in stone stay complete),
      * except toward another selected block: its opaque model hides the face, so the renderer's own
@@ -93,8 +125,12 @@ public final class XRayState {
     public static boolean keepCulledFace(BlockGetter level, BlockPos pos, Direction face) {
         return face == null || !selected(level.getBlockState(pos.relative(face)));
     }
+    /** Lowest directional brightness of selected quads, so ores stay bright on every side. */
+    public static final float SELECTED_MIN_BRIGHTNESS = 0.8f;
+    /** Lowest directional brightness of Cave-Find walls: more of their shade stays so their shape is readable. */
+    public static final float CAVE_MIN_BRIGHTNESS = 0.5f;
     /** Opacity 0%: unselected terrain is not emitted at all instead of drawn fully transparent. */
-    public static boolean hideTerrain() { return enabled() && (noFaintTerrain() || (current.opacity() <= 0f && !wireframe())); }
+    public static boolean hideTerrain() { return view.hideTerrain(); }
     /**
      * Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4 with vanilla meshing, an
      * unpatched terrain shader (TerrainShaderPatch). Indigo's and Sodium's terrain shaders (and Iris'
@@ -111,33 +147,33 @@ public final class XRayState {
      * Faint block-entity models are not drawn: they follow the terrain opacity in the Wireframe
      * mode too, where the terrain itself is always meshed.
      */
-    public static boolean hideFaintModels() { return enabled() && (current.opacity() <= 0f || faintUnsupported); }
+    public static boolean hideFaintModels() { return view.hideFaintModels(); }
     /**
      * Wireframe mode: the unselected terrain of the X-Ray view is drawn as lines (the translucent
      * terrain pipeline with a line polygon mode, XRayPipelines) with their own opacity. Off while
      * the device has no line polygon mode or the shader pack cannot draw faint terrain.
      */
-    public static boolean wireframe() { return enabled() && current.wireframe() && !wireframeUnavailable && !noFaintTerrain(); }
+    public static boolean wireframe() { return view.wireframe(); }
     /** The device cannot draw polygons as lines (RendererCompatibility). */
-    public static void setWireframeUnavailable(boolean value) { wireframeUnavailable = value; }
+    public static void setWireframeUnavailable(boolean value) { wireframeUnavailable = value; refresh(); }
     public static boolean wireframeUnavailable() { return wireframeUnavailable; }
     /** Opacity baked into unselected terrain quads: the line opacity in the Wireframe mode. */
-    public static float terrainOpacity() { return wireframe() ? Math.min(current.wireframeOpacity(), MAX_LINE_OPACITY) : current.opacity(); }
+    public static float terrainOpacity() { return view.terrainOpacity(); }
     /**
      * Lines are never meshed fully opaque (alpha 254 of 255 at most): Sodium 0.8 moves translucent
      * quads with an opaque sprite and opaque vertices back to the solid pass, where they would be filled.
      */
     private static final float MAX_LINE_OPACITY = 254 / 255f;
     public static int terrainAlpha(int argb) {
-        return (argb & 0x00ffffff) | (Math.round((argb >>> 24) * terrainOpacity()) << 24);
+        return (argb & 0x00ffffff) | view.alphas()[argb >>> 24];
     }
     /** The active shader pack cannot draw faint terrain (IrisCompat): it is hidden as at 0 %. */
     public static boolean faintUnsupported() { return faintUnsupported; }
-    public static void setFaintUnsupported(boolean value) { faintUnsupported = value; }
+    public static void setFaintUnsupported(boolean value) { faintUnsupported = value; refresh(); }
     /** Experimental: faint terrain under such a pack is drawn through the shader opacity patch instead. */
     public static boolean faintEncoded() { return faintEncoded; }
     public static void setFaintEncoded(boolean value) { faintEncoded = value; }
-    public static void setSupported(boolean value) { supported = value; }
+    public static void setSupported(boolean value) { supported = value; refresh(); }
     public static boolean supported() { return supported; }
     /**
      * "Hide Mobs" while the X-Ray view is on. Read from the config (not the snapshot) so that
@@ -153,10 +189,12 @@ public final class XRayState {
         };
     }
     public static boolean hideFluid(FluidState fluid) {
-        return enabled() && ((fluid.is(FluidTags.WATER) && !current.water()) || (fluid.is(FluidTags.LAVA) && !current.lava()));
+        View v = view;
+        return v.enabled() && ((fluid.is(FluidTags.WATER) && !v.snapshot().water()) || (fluid.is(FluidTags.LAVA) && !v.snapshot().lava()));
     }
+    /** Faint block-entity model color: the terrain opacity (not the line opacity) applied to its alpha. */
     public static int alpha(int argb) {
-        return (argb & 0x00ffffff) | (Math.round((argb >>> 24) * current.opacity()) << 24);
+        return (argb & 0x00ffffff) | view.modelAlphas()[argb >>> 24];
     }
 
     /**
@@ -251,9 +289,10 @@ public final class XRayState {
         config.sanitize();
         Set<Block> blocks = BlockSelection.resolve(config.getActiveVisibleBlocks(),
             id -> XRayClient.LOGGER.warn("[XRay] Ignoring unknown block ID: {}", id));
-        current = new Snapshot(config.enabled, config.caveFind && caveFindDimension, config.terrainOpacity,
+        Snapshot snapshot = new Snapshot(config.enabled, config.caveFind && caveFindDimension, config.terrainOpacity,
             config.showWater, config.showLava, Set.copyOf(blocks),
             WIREFRAME_TARGET && config.wireframe, config.wireframeOpacity);
+        synchronized (XRayState.class) { view = derive(snapshot); }
     }
 
     /**
@@ -262,6 +301,6 @@ public final class XRayState {
      */
     public static boolean tagsChanged(XRayConfig config) {
         var entries = config.getActiveVisibleBlocks();
-        return BlockSelection.hasTags(entries) && !BlockSelection.resolve(entries, null).equals(current.visible());
+        return BlockSelection.hasTags(entries) && !BlockSelection.resolve(entries, null).equals(view.snapshot().visible());
     }
 }

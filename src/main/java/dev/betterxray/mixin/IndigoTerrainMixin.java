@@ -21,14 +21,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainAltModelBlockRendererImpl")
 public abstract class IndigoTerrainMixin {
     @Unique private boolean xray$cave;
+    /^* The block of the quad being transformed is selected; decided once per quad at its head. ^/
+    @Unique private boolean xray$selected;
 
     @Inject(method = "transform", at = @At("HEAD"))
     private void xray$light(MutableQuadView quad, CallbackInfoReturnable<Boolean> cir) {
         xray$cave = false;
+        xray$selected = false;
         if (!XRayState.enabled()) return;
         IndigoAccessor block = (IndigoAccessor)(Object)this;
         BlockState state = block.xray$blockState();
-        if (XRayState.selected(state)) {
+        xray$selected = XRayState.selected(state);
+        if (xray$selected) {
             quad.ambientOcclusion(TriState.FALSE);
             quad.emissive(true);
         } else if (XRayState.caveFace(block.xray$level(), block.xray$pos(), quad.cullFace() != null ? quad.cullFace() : quad.nominalFace())) {
@@ -40,7 +44,7 @@ public abstract class IndigoTerrainMixin {
     @Inject(method = "transform", at = @At("RETURN"), cancellable = true)
     private void xray$quad(MutableQuadView quad, CallbackInfoReturnable<Boolean> cir) {
         if (!XRayState.enabled() || !cir.getReturnValueZ()) return;
-        if (XRayState.selected(((IndigoAccessor)(Object)this).xray$blockState())) {
+        if (xray$selected) {
             for (int i = 0; i < 4; i++) {
                 quad.lightmap(i, Mc.FULL_BRIGHT);
                 quad.color(i, quad.color(i) | 0xff000000);

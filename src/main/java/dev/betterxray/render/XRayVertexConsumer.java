@@ -66,7 +66,7 @@ public final class XRayVertexConsumer implements VertexConsumer {
     private float[] brightness(float[] values) {
         if (!lit) return values;
         // Cave walls keep more of their shade so their shape stays readable.
-        float min = selected ? 0.8f : 0.5f;
+        float min = selected ? XRayState.SELECTED_MIN_BRIGHTNESS : XRayState.CAVE_MIN_BRIGHTNESS;
         float[] raised = values.clone();
         for (int i = 0; i < raised.length; i++) raised[i] = Math.max(min, raised[i]);
         return raised;

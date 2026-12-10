@@ -16,36 +16,37 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SodiumBlockMixin extends AbstractBlockRenderContext {
     /** Cave-Find: the quad in processQuad faces underground air; one renderer per meshing thread. */
     @Unique private boolean xray$cave;
+    /** The block of the quad in processQuad is selected; decided once per quad at its head. */
+    @Unique private boolean xray$selected;
 
     // The target has no Minecraft types, so it needs no remapping on obfuscated versions.
     @ModifyArg(method = "processQuad", index = 2, at = @At(value = "INVOKE",
         target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/model/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V"))
     private Material xray$material(Material original) {
-        return XRayState.enabled() && !XRayState.selected(state) && !xray$cave ? DefaultMaterials.TRANSLUCENT : original;
+        return XRayState.enabled() && !xray$selected && !xray$cave ? DefaultMaterials.TRANSLUCENT : original;
     }
     @Inject(method = "processQuad", at = @At("HEAD"), cancellable = true)
     private void xray$hide(MutableQuadViewImpl quad, CallbackInfo ci) {
-        xray$cave = false;
-        if (!XRayState.selected(state))
-            xray$cave = XRayState.caveFace(level, pos, quad.getCullFace() != null ? quad.getCullFace() : quad.getNominalFace());
-        if (XRayState.hideTerrain() && !XRayState.selected(state) && !xray$cave) ci.cancel();
+        xray$selected = XRayState.selected(state);
+        xray$cave = !xray$selected
+            && XRayState.caveFace(level, pos, quad.getCullFace() != null ? quad.getCullFace() : quad.getNominalFace());
+        if (!xray$selected && !xray$cave && XRayState.hideTerrain()) ci.cancel();
     }
     @Inject(method = "bufferQuad", at = @At("HEAD"))
     private void xray$quad(MutableQuadViewImpl quad, float[] brightness, Material material, CallbackInfo ci) {
         if (!XRayState.enabled()) return;
         // Experimental shader opacity patch: the faint quad's opacity travels in Iris' block ID bits.
-        if (XRayState.faintEncoded() && !XRayState.selected(state) && !xray$cave) IrisCompat.beginFaintQuad(XRayState.terrainOpacity());
-        for (int i = 0; i < 4; i++) {
-            if (XRayState.selected(state)) {
+        if (XRayState.faintEncoded() && !xray$selected && !xray$cave) IrisCompat.beginFaintQuad(XRayState.terrainOpacity());
+        if (xray$selected || xray$cave) {
+            // Full light; the AO/directional shade stays (raised less on cave walls, so they keep their shape).
+            float min = xray$selected ? XRayState.SELECTED_MIN_BRIGHTNESS : XRayState.CAVE_MIN_BRIGHTNESS;
+            for (int i = 0; i < 4; i++) {
                 quad.setLight(i, Mc.FULL_BRIGHT);
                 quad.setColor(i, quad.baseColor(i) | 0xff000000);
-                brightness[i] = Math.max(brightness[i], 0.8f);
-            } else if (xray$cave) {
-                // Full light; the AO/directional shade stays so the cave walls keep their shape.
-                quad.setLight(i, Mc.FULL_BRIGHT);
-                quad.setColor(i, quad.baseColor(i) | 0xff000000);
-                brightness[i] = Math.max(brightness[i], 0.5f);
-            } else quad.setColor(i, XRayState.terrainAlpha(quad.baseColor(i)));
+                brightness[i] = Math.max(brightness[i], min);
+            }
+        } else {
+            for (int i = 0; i < 4; i++) quad.setColor(i, XRayState.terrainAlpha(quad.baseColor(i)));
         }
     }
     @Inject(method = "bufferQuad", at = @At("RETURN"))
@@ -76,31 +77,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SodiumBlockMixin extends AbstractBlockRenderContext {
     /^* Cave-Find: the quad in processQuad faces underground air; one renderer per meshing thread. ^/
     @Unique private boolean xray$cave;
+    /^* The block of the quad in processQuad is selected; decided once per quad at its head. ^/
+    @Unique private boolean xray$selected;
 
     @Inject(method = "processQuad", at = @At("HEAD"), cancellable = true, remap = false)
     private void xray$hide(MutableQuadViewImpl quad, CallbackInfo ci) {
-        xray$cave = !XRayState.selected(state)
+        xray$selected = XRayState.selected(state);
+        xray$cave = !xray$selected
             && XRayState.caveFace(level, pos, quad.cullFace() != null ? quad.cullFace() : quad.nominalFace());
-        if (XRayState.hideTerrain() && !XRayState.selected(state) && !xray$cave) ci.cancel();
+        if (!xray$selected && !xray$cave && XRayState.hideTerrain()) ci.cancel();
     }
 
     @ModifyArg(method = "processQuad", remap = false, index = 2, at = @At(value = "INVOKE", remap = false,
         target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/frapi/mesh/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V"))
     private Material xray$material(Material original) {
-        return XRayState.enabled() && !XRayState.selected(state) && !xray$cave ? DefaultMaterials.TRANSLUCENT : original;
+        return XRayState.enabled() && !xray$selected && !xray$cave ? DefaultMaterials.TRANSLUCENT : original;
     }
 
     @Inject(method = "bufferQuad", at = @At("HEAD"), remap = false)
     private void xray$quad(MutableQuadViewImpl quad, float[] brightness, Material material, CallbackInfo ci) {
         if (!XRayState.enabled()) return;
-        boolean selected = XRayState.selected(state);
-        for (int i = 0; i < 4; i++) {
-            if (selected || xray$cave) {
+        if (xray$selected || xray$cave) {
+            // Cave walls keep more of their shade so their shape stays readable.
+            float min = xray$selected ? XRayState.SELECTED_MIN_BRIGHTNESS : XRayState.CAVE_MIN_BRIGHTNESS;
+            for (int i = 0; i < 4; i++) {
                 quad.lightmap(i, Mc.FULL_BRIGHT);
                 quad.color(i, quad.color(i) | 0xff000000);
-                // Cave walls keep more of their shade so their shape stays readable.
-                brightness[i] = Math.max(brightness[i], selected ? 0.8f : 0.5f);
-            } else quad.color(i, XRayState.terrainAlpha(quad.color(i)));
+                brightness[i] = Math.max(brightness[i], min);
+            }
+        } else {
+            for (int i = 0; i < 4; i++) quad.color(i, XRayState.terrainAlpha(quad.color(i)));
         }
     }
 }
@@ -164,14 +170,14 @@ public abstract class SodiumBlockMixin {
                             BakedQuadView quad, int[] colors, QuadLightData light, CallbackInfo ci) {
         if (!XRayState.enabled()) return;
         float min;
-        if (XRayState.selected(ctx.state())) min = 0.8f;
+        if (XRayState.selected(ctx.state())) min = XRayState.SELECTED_MIN_BRIGHTNESS;
         else if (xray$cave) {
             // Faces of a cave block that do not face underground air are not written at all.
             if (!XRayState.caveFace(ctx.world(), ctx.pos(), quad.getLightFace())) {
                 ci.cancel();
                 return;
             }
-            min = 0.5f;
+            min = XRayState.CAVE_MIN_BRIGHTNESS;
         } else return;
         for (int i = 0; i < 4; i++) {
             light.br[i] = Math.max(min, light.br[i]);

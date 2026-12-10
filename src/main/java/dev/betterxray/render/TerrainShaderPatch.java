@@ -26,10 +26,12 @@ public final class TerrainShaderPatch {
         Matcher matcher = COLOR.matcher(source);
         if (!matcher.find() || !source.contains("posPacked")) {
             applied = false;
+            XRayState.refresh();
             XRayClient.LOGGER.warn("[XRay] Could not patch {} (changed by a resource pack?): faint X-Ray terrain is hidden", VERTEX_SHADER);
             return source;
         }
         applied = true;
+        XRayState.refresh();
         String patched = "\n#ifdef " + FLAG + "\n"
             + "    vec4 color = vec4(" + matcher.group(2) + ", 1.0f - float((uint(posPacked) >> 24u) & 0xFFu) / 255.0f);\n"
             + "#else\n    " + matcher.group(1) + "\n#endif\n";

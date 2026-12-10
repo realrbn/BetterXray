@@ -28,13 +28,22 @@ public final class Platform {
     /*public static final String LOADER = "neoforge";
     *///?}
 
+    /** Answers per mod ID: the installed mods do not change while the game runs (some callers ask per tick). */
+    private static final java.util.Map<String, Boolean> LOADED = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static boolean isModLoaded(String id) {
+        Boolean known = LOADED.get(id);
+        if (known != null) return known;
         //? if fabric {
-        return FabricLoader.getInstance().isModLoaded(id);
+        boolean loaded = FabricLoader.getInstance().isModLoaded(id);
         //?} else {
         /*LoadingModList mods = loadingMods();
-        return mods != null && mods.getModFileById(id) != null;
+        // Not cached before the loading mod list exists: the answer would be a guess.
+        if (mods == null) return false;
+        boolean loaded = mods.getModFileById(id) != null;
         *///?}
+        LOADED.put(id, loaded);
+        return loaded;
     }
 
     /** Sodium's terrain renderer is installed: Sodium, or its fork Embeddium on Forge 1.20.1. */
