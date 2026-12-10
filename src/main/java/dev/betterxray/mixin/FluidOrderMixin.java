@@ -44,6 +44,13 @@ public abstract class FluidOrderMixin {
         void run() { original.call(renderer, level, pos, output, block, fluid); }
     }
 
+    // One section compile: scope of the Cave-Find cache (XRayState.beginCompile).
+    @Inject(method = COMPILE, at = @At("HEAD"))
+    private void xray$beginCompile(CallbackInfoReturnable<?> cir) { XRayState.beginCompile(); }
+
+    @Inject(method = COMPILE, at = @At("RETURN"))
+    private void xray$endCompile(CallbackInfoReturnable<?> cir) { XRayState.endCompile(); }
+
     @WrapOperation(method = COMPILE, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/block/FluidRenderer;tesselate(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/client/renderer/block/FluidRenderer$Output;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)V"))
     private void xray$defer(FluidRenderer renderer, BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output,

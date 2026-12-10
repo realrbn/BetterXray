@@ -20,6 +20,7 @@ import net.minecraft.world.level.BlockAndLightGetter;
 //?} else {
 /*import net.minecraft.world.level.BlockAndTintGetter;
 *///?}
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.util.Set;
 
 public final class XRayState {
@@ -219,7 +220,58 @@ public final class XRayState {
         BlockPos neighbor = pos.relative(face);
         // Top of the section above the meshed one: the section copy ends there.
         int maxY = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(pos.getY()) + 1) + 15;
-        return caveSpace(level, neighbor, maxY) && !CavePocket.contains(neighbor);
+        return cachedCaveSpace(level, neighbor, maxY) && !CavePocket.contains(neighbor);
+    }
+
+    /**
+     * Cave-Find results of one section compile on this meshing thread: a cell is asked for by up to
+     * six neighboring blocks (and again per quad), and fluids or dim cells scan their column upward.
+     * Only used between {@link #beginCompile()} and {@link #endCompile()} (vanilla and Indigo
+     * SectionCompiler on 26.x: FluidOrderMixin; Sodium 0.8+: SodiumBlockMixin), where the world copy
+     * and {@code maxY} stay the same; a different world copy also starts over. The player's own air
+     * space (CavePocket) changes between frames and is not cached.
+     */
+    private static final class CaveMemo {
+        boolean active;
+        Object level;
+        /** Packed position to 2 (cave space) or 1 (not); absent cells read as 0. */
+        final Long2ByteOpenHashMap space = new Long2ByteOpenHashMap();
+    }
+    private static final ThreadLocal<CaveMemo> CAVE_MEMO = ThreadLocal.withInitial(CaveMemo::new);
+
+    /** A section compile starts on this thread. */
+    public static void beginCompile() {
+        CaveMemo memo = CAVE_MEMO.get();
+        memo.space.clear();
+        memo.level = null;
+        memo.active = true;
+    }
+
+    /** The section compile on this thread ended; the world copy is not kept. */
+    public static void endCompile() {
+        CaveMemo memo = CAVE_MEMO.get();
+        memo.active = false;
+        memo.level = null;
+        memo.space.clear();
+    }
+
+    //? if >=26.1 {
+    private static boolean cachedCaveSpace(BlockAndLightGetter level, BlockPos pos, int maxY) {
+    //?} else {
+    /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY) {
+    *///?}
+        CaveMemo memo = CAVE_MEMO.get();
+        if (!memo.active) return caveSpace(level, pos, maxY);
+        if (memo.level != level) {
+            memo.space.clear();
+            memo.level = level;
+        }
+        long key = pos.asLong();
+        byte known = memo.space.get(key);
+        if (known != 0) return known == 2;
+        boolean cave = caveSpace(level, pos, maxY);
+        memo.space.put(key, cave ? (byte)2 : (byte)1);
+        return cave;
     }
 
     /**

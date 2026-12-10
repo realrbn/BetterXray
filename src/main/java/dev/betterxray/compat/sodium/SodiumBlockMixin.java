@@ -19,6 +19,12 @@ public abstract class SodiumBlockMixin extends AbstractBlockRenderContext {
     /** The block of the quad in processQuad is selected; decided once per quad at its head. */
     @Unique private boolean xray$selected;
 
+    // One meshing task per prepare/release: scope of the Cave-Find cache (XRayState.beginCompile).
+    @Inject(method = "prepare", at = @At("HEAD"), remap = false)
+    private void xray$beginTask(CallbackInfo ci) { XRayState.beginCompile(); }
+    @Inject(method = "release", at = @At("HEAD"), remap = false)
+    private void xray$endTask(CallbackInfo ci) { XRayState.endCompile(); }
+
     // The target has no Minecraft types, so it needs no remapping on obfuscated versions.
     @ModifyArg(method = "processQuad", index = 2, at = @At(value = "INVOKE",
         target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/model/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V"))
@@ -79,6 +85,12 @@ public abstract class SodiumBlockMixin extends AbstractBlockRenderContext {
     @Unique private boolean xray$cave;
     /^* The block of the quad in processQuad is selected; decided once per quad at its head. ^/
     @Unique private boolean xray$selected;
+
+    // One meshing task per prepare/release: scope of the Cave-Find cache (XRayState.beginCompile).
+    @Inject(method = "prepare", at = @At("HEAD"), remap = false)
+    private void xray$beginTask(CallbackInfo ci) { XRayState.beginCompile(); }
+    @Inject(method = "release", at = @At("HEAD"), remap = false)
+    private void xray$endTask(CallbackInfo ci) { XRayState.endCompile(); }
 
     @Inject(method = "processQuad", at = @At("HEAD"), cancellable = true, remap = false)
     private void xray$hide(MutableQuadViewImpl quad, CallbackInfo ci) {
