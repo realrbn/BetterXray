@@ -212,9 +212,12 @@ public final class XRayState {
     *///?}
         if (face == null || !caveFind()) return false;
         BlockPos neighbor = pos.relative(face);
-        // Top of the section above the meshed one: the section copy ends there.
-        int maxY = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(pos.getY()) + 1) + 15;
-        return cachedCaveSpace(level, neighbor, maxY) && !CavePocket.contains(neighbor);
+        int sectionTop = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(pos.getY())) + 15;
+        // Scans end at the top of the section above the meshed one (vanilla's section copy ends there).
+        int maxY = sectionTop + 16;
+        // Sodium's copy only reaches 2 blocks past the meshed section and reads as dark air beyond.
+        int reachTop = sectionTop + 2;
+        return cachedCaveSpace(level, neighbor, maxY, reachTop) && !CavePocket.contains(neighbor);
     }
 
     /**
@@ -250,12 +253,12 @@ public final class XRayState {
     }
 
     //? if >=26.1 {
-    private static boolean cachedCaveSpace(BlockAndLightGetter level, BlockPos pos, int maxY) {
+    private static boolean cachedCaveSpace(BlockAndLightGetter level, BlockPos pos, int maxY, int reachTop) {
     //?} else {
-    /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY) {
+    /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         CaveMemo memo = CAVE_MEMO.get();
-        if (!memo.active) return caveSpace(level, pos, maxY);
+        if (!memo.active) return caveSpace(level, pos, maxY, reachTop);
         if (memo.level != level) {
             memo.space.clear();
             memo.level = level;
@@ -263,7 +266,7 @@ public final class XRayState {
         long key = pos.asLong();
         byte known = memo.space.get(key);
         if (known != 0) return known == 2;
-        boolean cave = caveSpace(level, pos, maxY);
+        boolean cave = caveSpace(level, pos, maxY, reachTop);
         memo.space.put(key, cave ? (byte)2 : (byte)1);
         return cave;
     }
@@ -275,19 +278,19 @@ public final class XRayState {
      * Fluids additionally need a roof or dark air above them within reach, so the floor of deep
      * oceans and lakes under the open sky is no cave while underground lakes and lava pools are.
      * Dimensions without sky light (Nether, End) count all open space as underground. Upward scans
-     * stop at {@code maxY}.
+     * stop at {@code maxY}; above {@code reachTop} they read the client level instead of {@code level}.
      */
     //? if >=26.1 {
-    public static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, int maxY) {
+    public static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, int maxY, int reachTop) {
     //?} else {
-    /*public static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, int maxY) {
+    /*public static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         BlockState state = level.getBlockState(pos);
         if (!openForCave(level, pos, state)) return false;
         int sky = level.getBrightness(LightLayer.SKY, pos);
         if (sky > CAVE_SKY_LIGHT) return false;
         if (sky == 0 && state.getFluidState().isEmpty()) return true;
-        return covered(level, pos, maxY);
+        return covered(level, pos, maxY, reachTop);
     }
 
     /** The block does not fill its cell: a wall face next to it stays visible. */
@@ -298,14 +301,19 @@ public final class XRayState {
     /**
      * Above {@code pos}, through fluids and open blocks, comes a solid roof or dark air (no sky light,
      * i.e. sealed from the sky) before the open sky or {@code maxY}.
+     *
+     * <p>Above {@code reachTop} the meshing copy may not hold the cells: Sodium's world slice ends
+     * 2 blocks past the meshed section and answers air without sky light there, which read as a roof
+     * of dark air (the floor of every ocean deeper than that became a cave). Those cells are read from
+     * the client level; vanilla's section copy reads its light from there as well.
      */
     //? if >=26.1 {
-    private static boolean covered(BlockAndLightGetter level, BlockPos pos, int maxY) {
+    private static boolean covered(BlockAndLightGetter level, BlockPos pos, int maxY, int reachTop) {
     //?} else {
-    /*private static boolean covered(BlockAndTintGetter level, BlockPos pos, int maxY) {
+    /*private static boolean covered(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         BlockPos.MutableBlockPos above = pos.mutable();
-        for (int y = pos.getY() + 1; y <= maxY; y++) {
+        for (int y = pos.getY() + 1; y <= Math.min(maxY, reachTop); y++) {
             above.setY(y);
             BlockState state = level.getBlockState(above);
             boolean fluid = !state.getFluidState().isEmpty();
@@ -313,6 +321,23 @@ public final class XRayState {
             int sky = level.getBrightness(LightLayer.SKY, above);
             if (sky >= 15) return false;
             if (!fluid && sky == 0) return true;
+        }
+        if (maxY <= reachTop) return false;
+        net.minecraft.world.level.Level live = net.minecraft.client.Minecraft.getInstance().level;
+        if (live == null) return false;
+        try {
+            for (int y = Math.max(pos.getY(), reachTop) + 1; y <= maxY; y++) {
+                above.setY(y);
+                BlockState state = live.getBlockState(above);
+                boolean fluid = !state.getFluidState().isEmpty();
+                if (!fluid && state.canOcclude() && state.isCollisionShapeFullBlock(live, above)) return true;
+                int sky = live.getBrightness(LightLayer.SKY, above);
+                if (sky >= 15) return false;
+                if (!fluid && sky == 0) return true;
+            }
+        } catch (RuntimeException e) {
+            // Read off the render thread while the chunk changes: treat it as no cave; the change remeshes the section.
+            return false;
         }
         return false;
     }
