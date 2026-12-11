@@ -74,7 +74,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         mixins.add("OitWireframeMixin");
         // Fabric 26.4: vertex alpha for faint terrain (FaintQuadBuffer, TerrainShaderPatch).
         // With Indigo (Fabric API 0.169.1+) its own terrain shader carries the vertex alpha.
-        //? if fabric && >=26.4 {
+        //? if (fabric || forge) && >=26.4 {
         /*if (!Platform.indigoTerrain()) {
             mixins.add("SectionBufferBuilderMixin");
             mixins.add("TerrainShaderMixin");
@@ -88,8 +88,11 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
         // Debug HUD where the loader has no HUD render event.
-        //? if forge && >=1.21
-        /*mixins.add("DebugHudMixin");*/
+        //? if forge && >=1.21 && <26.4
+        //mixins.add("DebugHudMixin");
+        // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
+        //? if forge && >=26.4
+        //mixins.add("ForgeScreenRemovedMixin");
         return mixins;
     }
 
@@ -105,7 +108,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
                 "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin",
                 "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor");
         *///?}
-        //? if (neoforge && >=26.1) || (fabric && >=26.4) {
+        //? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
         /*// NeoForge and Fabric 26.4 with Fabric API 0.169.0 (no Indigo) mesh with the vanilla block renderer
         // (SectionCompilerMixin) instead of Indigo.
         return List.of("SectionCompilerMixin", "ModelBlockRendererMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",

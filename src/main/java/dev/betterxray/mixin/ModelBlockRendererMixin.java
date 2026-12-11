@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if (neoforge && >=26.1) || (fabric && >=26.4) {
+//? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.render.XRayState;
@@ -20,7 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  ^/
 @Mixin(ModelBlockRenderer.class)
 public abstract class ModelBlockRendererMixin {
-    @ModifyExpressionValue(method = "tesselateBlock",
+    // Forge 26.4 has two overloads; the vanilla one only delegates to the ModelData one (a bare name picks the first).
+    //? if forge {
+    /^private static final String TESSELATE = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
+    ^///?} else
+    private static final String TESSELATE = "tesselateBlock";
+
+    @ModifyExpressionValue(method = TESSELATE,
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;ambientOcclusion:Z"))
     private boolean xray$ambientOcclusion(boolean original, @Local(argsOnly = true) BlockState state) {
         return original && !XRayState.selected(state);

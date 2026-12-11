@@ -36,7 +36,15 @@ public final class Platform {
         if (known != null) return known;
         //? if fabric {
         boolean loaded = FabricLoader.getInstance().isModLoaded(id);
-        //?} else {
+        //?} else if forge && >=26.4 {
+        /*// FML 67: the loading mod list is static. Not cached before it exists: the answer would be a guess.
+        boolean loaded;
+        try {
+            loaded = LoadingModList.getModFileById(id) != null;
+        } catch (RuntimeException notReady) {
+            return false;
+        }
+        *///?} else {
         /*LoadingModList mods = loadingMods();
         // Not cached before the loading mod list exists: the answer would be a guess.
         if (mods == null) return false;
@@ -46,7 +54,7 @@ public final class Platform {
         return loaded;
     }
 
-    /** Sodium's terrain renderer is installed: Sodium, or its fork Embeddium on Forge 1.20.1. */
+    /** Sodium's terrain renderer is installed: Sodium, or its fork Embeddium on Forge 1.20.1 (no Sodium port for Forge 1.21.1/26.4). */
     public static boolean sodiumLoaded() {
         //? if forge {
         /*return isModLoaded("embeddium");
@@ -68,7 +76,14 @@ public final class Platform {
         //? if fabric {
         return FabricLoader.getInstance().getModContainer(id)
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("0");
-        //?} else {
+        //?} else if forge && >=26.4 {
+        /*try {
+            return LoadingModList.getMods().stream().filter(mod -> mod.getModId().equals(id)).findFirst()
+                .map(mod -> mod.getVersion().toString()).orElse("0");
+        } catch (RuntimeException notReady) {
+            return "0";
+        }
+        *///?} else {
         /*LoadingModList mods = loadingMods();
         if (mods == null) return "0";
         return mods.getMods().stream().filter(mod -> mod.getModId().equals(id)).findFirst()
@@ -81,12 +96,12 @@ public final class Platform {
         //? if fabric {
         return true;
         //?} else {
-        /*//? if >=1.21.11 {
-        FMLLoader loader = FMLLoader.getCurrentOrNull();
+        /*//? if neoforge && >=1.21.11 {
+        /^FMLLoader loader = FMLLoader.getCurrentOrNull();
         return loader == null || loader.getDist() == Dist.CLIENT;
-        //?} else {
-        /^return FMLLoader.getDist() == Dist.CLIENT;
-        ^///?}
+        ^///?} else {
+        return FMLLoader.getDist() == Dist.CLIENT;
+        //?}
         *///?}
     }
 
@@ -98,7 +113,7 @@ public final class Platform {
         *///?}
     }
 
-    //? if !fabric {
+    //? if neoforge || (forge && <26.4) {
     /*private static LoadingModList loadingMods() {
         //? if >=1.21.11 {
         FMLLoader loader = FMLLoader.getCurrentOrNull();

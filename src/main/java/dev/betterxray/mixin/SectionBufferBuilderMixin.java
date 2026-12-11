@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if fabric && >=26.4 {
+//? if (fabric || forge) && >=26.4 {
 /*import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 import dev.betterxray.render.FaintQuadBuffer;
 import org.spongepowered.asm.mixin.Mixin;

@@ -19,6 +19,7 @@ stonecutter {
         versions("1.20.1", "1.21.1", "1.21.11", "26.2", "26.3", "26.4")
         version("1.20.1-forge", "1.20.1").buildscript("build.forge-legacy.gradle.kts")
         version("1.21.1-forge", "1.21.1").buildscript("build.forge.gradle")
+        version("26.4-forge", "26.4").buildscript("build.forge.gradle")
         version("1.21.1-neoforge", "1.21.1").buildscript("build.neoforge.gradle.kts")
         version("1.21.11-neoforge", "1.21.11").buildscript("build.neoforge.gradle.kts")
         version("26.2-neoforge", "26.2").buildscript("build.neoforge.gradle.kts")

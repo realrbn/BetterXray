@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if fabric && >=26.4 {
+//? if (fabric || forge) && >=26.4 {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;

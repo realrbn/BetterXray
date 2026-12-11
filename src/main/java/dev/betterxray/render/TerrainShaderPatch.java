@@ -1,6 +1,6 @@
 package dev.betterxray.render;
 
-//? if fabric && >=26.4 {
+//? if (fabric || forge) && >=26.4 {
 /*import dev.betterxray.XRayClient;
 import dev.betterxray.compat.Mc;
 import java.util.regex.Matcher;

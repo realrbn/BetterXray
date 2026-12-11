@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if (neoforge && >=26.1) || (fabric && >=26.4) {
+//? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /^*
- * NeoForge 26.x and Fabric 26.4 mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
+ * NeoForge 26.x, Fabric 26.4 and Forge 26.4 mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
  * 26.4 uses Indigo, see IndigoMixin; Fabric API 26.4 ships no renderer API/Indigo yet). Every block's
  * quads pass through a wrapped output after tint and shading: selected quads get full light and opaque
  * colors, deselected quads go into the translucent layer with the configured alpha (or are dropped at
@@ -49,21 +49,32 @@ public abstract class SectionCompilerMixin {
         SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
     //?}
 
-    @WrapOperation(method = COMPILE,
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V"))
+    // Forge 26.4 meshes through its ModelData overload; the vanilla one only delegates to it.
+    //? if forge {
+    /^private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
+    ^///?} else
+    private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V";
+
+    @WrapOperation(method = COMPILE, at = @At(value = "INVOKE", target = TESSELATE))
     private void xray$tesselate(ModelBlockRenderer renderer, BlockQuadOutput output, float x, float y, float z,
             BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed,
+            //? if forge
+            //net.minecraftforge.client.model.data.ModelData modelData,
             Operation<Void> original,
-            //? if >=26.4 {
+            //? if forge {
+            /^// Forge's section model data map is the first Map local.
+            @Local(ordinal = 1) Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
+            ^///?} else if >=26.4 {
             /^@Local Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
             ^///?} else {
             @Local Map<ChunkSectionLayer, BufferBuilder> startedLayers,
             //?}
             @Local(argsOnly = true) SectionBufferBuilderPack builders) {
+        BlockQuadOutput wrapped;
         if (!XRayState.enabled()) {
-            original.call(renderer, output, x, y, z, level, pos, state, model, seed);
+            wrapped = output;
         } else if (XRayState.selected(state)) {
-            original.call(renderer, (BlockQuadOutput)(qx, qy, qz, quad, instance) -> {
+            wrapped = (qx, qy, qz, quad, instance) -> {
                 //? if >=26.4 {
                 /^instance.setColor(instance.getColor() | 0xff000000);
                 ^///?} else {
@@ -71,10 +82,10 @@ public abstract class SectionCompilerMixin {
                 //?}
                 instance.setLightCoords(Mc.FULL_BRIGHT);
                 output.put(qx, qy, qz, quad, instance);
-            }, x, y, z, level, pos, state, model, seed);
+            };
         } else if (XRayState.caveFind() || !XRayState.hideTerrain()) {
             boolean hide = XRayState.hideTerrain();
-            BlockQuadOutput faint = (qx, qy, qz, quad, instance) -> {
+            wrapped = (qx, qy, qz, quad, instance) -> {
                 if (XRayState.caveFace(level, pos, quad.direction())) {
                     // Cave-Find: walls of underground air keep their layer, opaque and fully lit
                     // (the AO shade in the vertex colors stays).
@@ -93,8 +104,8 @@ public abstract class SectionCompilerMixin {
                 ^///?} else {
                 for (int i = 0; i < 4; i++) instance.setColor(i, XRayState.terrainAlpha(instance.getColor(i)));
                 //?}
-                //? if fabric && >=26.4 {
-                /^// Fabric 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
+                //? if (fabric || forge) && >=26.4 {
+                /^// Fabric/Forge 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
                 SectionBufferBuilder translucent = getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT);
                 ((FaintQuadBuffer)translucent).xray$setTransparency(255 - (XRayState.terrainAlpha(0xff000000) >>> 24));
                 translucent.addQuad(qx, qy, qz, quad, instance);
@@ -107,8 +118,13 @@ public abstract class SectionCompilerMixin {
                 getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT).putBlockBakedQuad(qx, qy, qz, quad, instance);
                 //?}
             };
-            original.call(renderer, faint, x, y, z, level, pos, state, model, seed);
+        } else {
+            return;
         }
+        //? if forge {
+        /^original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed, modelData);
+        ^///?} else
+        original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed);
     }
 }
 *///?} else if neoforge && >=1.21.11 {

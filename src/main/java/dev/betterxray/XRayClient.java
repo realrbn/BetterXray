@@ -36,6 +36,14 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+*///?} else if >=26.4 {
+/*import net.minecraftforge.client.ConfigScreenHandler;
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 *///?} else {
 /*import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
@@ -156,6 +164,20 @@ public final class XRayClient {
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> XRayCommands.register(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, event -> DebugHud.draw(event.getGuiGraphics()));
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new XRayConfigScreen(parent));
+    }
+    *///?} else if >=26.4 {
+    /*/// Forge 26.4 (EventBus 7): called by {@link BetterXRay} on the physical client. The overlays are
+    /// drawn by the shared render mixins, as on NeoForge and Fabric.
+    static void init(FMLJavaModLoadingContext context) {
+        initialize();
+        RegisterKeyMappingsEvent.BUS.addListener(event -> KEY_MAPPINGS.forEach(event::register));
+        FMLClientSetupEvent.getBus(context.getModBusGroup()).addListener(event -> event.enqueueWork(RendererCompatibility::initialize));
+        TickEvent.ClientTickEvent.Post.BUS.addListener(event -> tick(Minecraft.getInstance()));
+        RegisterClientCommandsEvent.BUS.addListener(event -> XRayCommands.register(event.getDispatcher()));
+        AddGuiOverlayLayersEvent.BUS.addListener(event ->
+            event.getLayeredDraw().add(Mc.id("betterxray", "debug_hud"), (g, delta) -> DebugHud.draw(g)));
+        context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+            () -> new ConfigScreenHandler.ConfigScreenFactory((client, parent) -> new XRayConfigScreen(parent)));
     }
     *///?} else {
     /*/// Forge: called by {@link BetterXRay} on the physical client.

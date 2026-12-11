@@ -45,6 +45,8 @@ release/
 # und src/gametest bleibt im Repo, weil die Build-Skripte ihn referenzieren.)
 /validation/
 RESULTS.md
+# (NeoForge/Forge) fixture: nur lokal
+/src/neoforgeValidation/
 
 # --- Interne Entwicklungsnotizen (nur lokal) ---
 /DEVELOPMENT.md

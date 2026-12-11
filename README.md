@@ -49,6 +49,7 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 | 26.3    | NeoForge 26.3.0.64-beta+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.4    | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
 | 26.4    | NeoForge 26.4.0.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x) |
+| 26.4    | Forge 67.0.0+ | 25+ | – |
 
 All builds share the same feature set. [Mod Menu](https://modrinth.com/mod/modmenu) is optionally
 supported on Fabric; on NeoForge and Forge the configuration is also available from the Mods screen.
@@ -63,7 +64,7 @@ supported on Fabric; on NeoForge and Forge the configuration is also available f
    - Forge: `betterxray-<minecraft>-forge-<version>.jar`
 3. Put it into the `mods` folder of your instance.
 
-The Forge jars include MixinExtras; nothing else is required. A dedicated server with the NeoForge
+The Forge 1.20.1 and 1.21.1 jars include MixinExtras (Forge 26.4 ships it); nothing else is required. A dedicated server with the NeoForge
 jar installed still starts, but the mod does nothing there.
 
 ## Controls

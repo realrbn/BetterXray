@@ -1,6 +1,6 @@
-// Forge 1.21.1 ("1.21.1-forge" in settings.gradle.kts), built with ForgeGradle 7. The shared src tree
-// is the same as for Fabric and NeoForge; Stonecutter's "forge" constant selects the loader-specific
-// code. Forge 1.21.1 runs on official names: no reobfuscation, no refmap.
+// Forge 1.21.1 and 26.4 ("1.21.1-forge", "26.4-forge" in settings.gradle.kts), built with ForgeGradle 7.
+// The shared src tree is the same as for Fabric and NeoForge; Stonecutter's "forge" constant selects the
+// loader-specific code. Both run on official names: no reobfuscation, no refmap.
 plugins {
     id 'java'
     id 'net.minecraftforge.gradle'
@@ -12,7 +12,8 @@ group = project.group
 base.archivesName = "betterxray-${minecraftVersion}-forge"
 
 def javaVersion = project.java_version.toInteger()
-def mixinExtras = project.mixinextras_version
+// Forge 1.21.1 does not ship MixinExtras (mixinextras_version set: bundled as Jar-in-Jar); Forge 26.4 does.
+def mixinExtras = project.findProperty('mixinextras_version')
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
@@ -28,7 +29,7 @@ tasks.withType(JavaCompile).configureEach {
 // Development validation fixture (separate mod "betterxray_validation", never in the release jar). The
 // source set is shared with NeoForge (src/neoforgeValidation, "forge" constant). ForgeGradle 7 only runs
 // the userdev configurations, so the client run becomes the validation run:
-// ./gradlew :1.21.1-forge:runClient -Pvalidation (jar installed into run-validation/mods).
+// ./gradlew :<version>-forge:runClient -Pvalidation (jar installed into run-validation/mods).
 def validationRun = hasProperty('validation')
 // -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
 // GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
@@ -86,15 +87,18 @@ configurations { bundled { transitive = false } }
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${project.forge_version}")
-    compileOnly "io.github.llamalad7:mixinextras-common:${mixinExtras}"
-    annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinExtras}"
-    runtimeOnly "io.github.llamalad7:mixinextras-forge:${mixinExtras}"
-    bundled "io.github.llamalad7:mixinextras-forge:${mixinExtras}"
+    if (mixinExtras != null) {
+        compileOnly "io.github.llamalad7:mixinextras-common:${mixinExtras}"
+        annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinExtras}"
+        runtimeOnly "io.github.llamalad7:mixinextras-forge:${mixinExtras}"
+        bundled "io.github.llamalad7:mixinextras-forge:${mixinExtras}"
+    }
 }
 
 def jarJarMetadata = tasks.register('jarJarMetadata') {
+    enabled = mixinExtras != null
     def output = layout.buildDirectory.file('nestedJars/META-INF/jarjar/metadata.json')
-    inputs.property 'version', mixinExtras
+    inputs.property 'version', mixinExtras ?: 'none'
     outputs.file output
     doLast {
         def jar = configurations.bundled.singleFile.name
@@ -107,14 +111,18 @@ def jarJarMetadata = tasks.register('jarJarMetadata') {
 
 if (validationRun) tasks.matching { it.name == 'runClient' }.configureEach { dependsOn installValidation }
 
-// No Sodium for Forge 1.21.1 (Embeddium exists for NeoForge only): its mixins are not compiled.
+// No Sodium for Forge 1.21.1 and 26.4 (Embeddium exists for NeoForge only): its mixins are not compiled.
 sourceSets.main.java.exclude 'dev/betterxray/compat/sodium/**'
 
 tasks.named('processResources') {
     def props = [version: project.version.toString(), minecraft_version: minecraftVersion,
-                 forge_version: project.forge_version.toString(), java_version: javaVersion.toString()]
+                 forge_version: (project.findProperty('forge_min') ?: project.forge_version).toString(), java_version: javaVersion.toString()]
+    // Forge's Mixin (0.8.7 in Forge 26.4) knows compatibility levels up to JAVA_21; the Java 25 classes load anyway.
+    def mixinProps = props + [java_version: Math.min(javaVersion, 21).toString()]
     inputs.properties props
-    filesMatching(['META-INF/mods.toml', '*.mixins.json']) { expand props }
+    inputs.property 'mixin_java_version', mixinProps.java_version
+    filesMatching('META-INF/mods.toml') { expand props }
+    filesMatching('*.mixins.json') { expand mixinProps }
     exclude 'fabric.mod.json', 'META-INF/neoforge.mods.toml', 'betterxray.iris.mixins.json'
     exclude 'assets/betterxray/shaders/core/faint_model_legacy.json'
 }

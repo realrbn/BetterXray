@@ -1,5 +1,6 @@
 package dev.betterxray.render;
 
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -19,7 +20,8 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>Flood fill from the eye through dark space the player could move through (air, fluids, plants,
  * torches, rails; not glass, doors or fences, so a cave behind a window stays a cave), bounded by
- * {@link #RADIUS} and {@link #MAX_NODES}. On the surface (eye not dark) the pocket is empty, so caves
+ * {@link #MAX_STEPS} (path length, so neighboring caves joined by a tunnel stay caves), {@link #RADIUS}
+ * and {@link #MAX_NODES}. On the surface (eye not dark) the pocket is empty, so caves
  * opening next to the player stay visible. Dark open cells next to the fill are recorded as well.
  * When the pocket changes (moving, mining), only sections holding faces toward changed cells are
  * rebuilt. The published set is never modified afterwards (read by meshing threads).
@@ -27,6 +29,12 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class CavePocket {
     /** Chebyshev distance from the eye that the flood fill reaches. */
     private static final int RADIUS = 32;
+    /**
+     * Steps of walking distance (6-connected) from the eye that still count as the player's own space.
+     * Caves are nearly always connected; without this bound every cave joined to the player's within
+     * {@link #RADIUS} was treated as the player's own and its walls faded like ordinary terrain.
+     */
+    private static final int MAX_STEPS = 12;
     /** Visited blocks per flood fill (the surface or huge caves are cut off here). */
     private static final int MAX_NODES = 32768;
     /** Recomputed this often while standing still (mining, block updates). */
@@ -89,12 +97,16 @@ public final class CavePocket {
         }
         LongOpenHashSet visited = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        IntArrayFIFOQueue steps = new IntArrayFIFOQueue();
         visited.add(start.asLong());
         result.add(start.asLong());
         queue.enqueue(start.asLong());
+        steps.enqueue(0);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         while (!queue.isEmpty() && visited.size() < MAX_NODES) {
             long current = queue.dequeueLong();
+            int step = steps.dequeueInt() + 1;
+            if (step > MAX_STEPS) continue;
             for (Direction direction : Direction.values()) {
                 long neighbor = BlockPos.offset(current, direction);
                 if (!visited.add(neighbor)) continue;
@@ -103,7 +115,10 @@ public final class CavePocket {
                     || Math.abs(pos.getZ() - eye.getZ()) > RADIUS || level.isOutsideBuildHeight(pos)) continue;
                 if (!dark(level, pos)) continue;
                 result.add(neighbor);
-                if (traversable(level, pos)) queue.enqueue(neighbor);
+                if (traversable(level, pos)) {
+                    queue.enqueue(neighbor);
+                    steps.enqueue(step);
+                }
             }
         }
         return result;

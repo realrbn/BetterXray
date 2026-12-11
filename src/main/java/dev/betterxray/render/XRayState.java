@@ -132,7 +132,7 @@ public final class XRayState {
      * programs on top of Sodium) have real vertex alpha.
      */
     private static boolean noFaintTerrain() {
-        //? if fabric && >=26.4 {
+        //? if (fabric || forge) && >=26.4 {
         /*return faintUnsupported || (!dev.betterxray.compat.Platform.indigoTerrain()
             && !dev.betterxray.compat.Platform.sodiumLoaded() && !TerrainShaderPatch.applied());
         *///?} else
