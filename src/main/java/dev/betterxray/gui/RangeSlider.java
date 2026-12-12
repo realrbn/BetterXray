@@ -94,6 +94,9 @@ final class RangeSlider extends AbstractSliderButton {
         var config = XRayConfigManager.get();
         return new RangeSlider(XRayConfig.MAX_RANGE_BLOCKS / XRayConfig.RANGE_STEP_BLOCKS, config.mobEspRangeBlocks,
             "option.betterxray.esp_range", Component.translatable("option.betterxray.range_unlimited"),
-            blocks -> config.mobEspRangeBlocks = blocks);
+            blocks -> {
+                config.mobEspRangeBlocks = blocks;
+                XRayConfigManager.publishTracking();
+            });
     }
 }

@@ -152,8 +152,7 @@ public final class XRayConfig {
     }
 
     /**
-     * Group settings for reading only: never adds an entry, so the resolve methods below may run on
-     * the integrated server thread (FarEspTracking) while the client thread edits the config.
+     * Client-only lookup without inserting defaults. The integrated server uses EspTrackingSnapshot.
      * After {@link #sanitize()} every group exists; the fallback only covers a config not sanitized yet.
      */
     private MobEspGroupSettings readEspGroup(MobEspGroup group) {
@@ -173,15 +172,19 @@ public final class XRayConfig {
     }
 
     private static EffectiveEsp cascade(MobEspSettings own, MobEspSettings parent, MobEspGroupSettings group) {
-        boolean enabled = own != null && own.enabled != null ? own.enabled
-            : parent != null && parent.enabled != null ? parent.enabled : group.enabled;
-        EspStyle style = own != null && own.style != null ? own.style
-            : parent != null && parent.style != null ? parent.style : group.style;
-        int color = own != null && own.color != null ? own.color
-            : parent != null && parent.color != null ? parent.color : group.color;
-        boolean tracer = own != null && own.tracer != null ? own.tracer
-            : parent != null && parent.tracer != null ? parent.tracer : group.tracer;
-        return new EffectiveEsp(enabled, style == null ? EspStyle.OUTLINE : style, color | 0xff000000, tracer);
+        Boolean enabled = own == null ? null : own.enabled;
+        EspStyle style = own == null ? null : own.style;
+        Integer color = own == null ? null : own.color;
+        Boolean tracer = own == null ? null : own.tracer;
+        if (parent != null) {
+            if (enabled == null) enabled = parent.enabled;
+            if (style == null) style = parent.style;
+            if (color == null) color = parent.color;
+            if (tracer == null) tracer = parent.tracer;
+        }
+        if (style == null) style = group.style;
+        return new EffectiveEsp(enabled == null ? group.enabled : enabled, style == null ? EspStyle.OUTLINE : style,
+            (color == null ? group.color : color) | 0xff000000, tracer == null ? group.tracer : tracer);
     }
 
     /** One override entry, read only (see {@link #readEspGroup}). */

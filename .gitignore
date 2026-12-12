@@ -39,14 +39,20 @@ release/
 .research/
 **/.research/
 
-# --- Validierung / Testläufe ---
-# Screenshots, Logs, Testwelten und Testberichte sind lokale Artefakte.
-# (Der Quellcode der Test-Fixtures unter src/validation, src/neoforgeValidation
-# und src/gametest bleibt im Repo, weil die Build-Skripte ihn referenzieren.)
-/validation/
+# --- Tests, GameTests und Validierung bleiben lokal ---
+test/
+tests/
+gametest/
+gametests/
+gameTest/
+gameTests/
+integrationTest/
+testFixtures/
+validation/
+neoforgeValidation/
+*Test.java
+*Tests.java
 RESULTS.md
-# (NeoForge/Forge) fixture: nur lokal
-/src/neoforgeValidation/
 
 # --- Interne Entwicklungsnotizen (nur lokal) ---
 /DEVELOPMENT.md

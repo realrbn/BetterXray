@@ -16,7 +16,7 @@ import net.minecraft.world.entity.Entity;
  * range to the player's view distance for the singleplayer owner and entities with ESP. Other
  * players (LAN guests) keep the vanilla range; dedicated servers cannot be changed from the client.
  *
- * <p>Called on the server thread: reads only the config and {@link MobEspRenderer}'s thread-safe
+ * <p>Called on the server thread: reads only a published snapshot and {@link MobEspRenderer}'s thread-safe
  * caches, with the server entity and the owner's server player as viewer.
  */
 public final class FarEspTracking {
@@ -28,8 +28,7 @@ public final class FarEspTracking {
     }
 
     public static boolean active() {
-        var config = XRayConfigManager.get();
-        return config.mobEspFullViewDistance && config.mobEspEnabled;
+        return XRayConfigManager.tracking().active();
     }
 
     public static boolean isOwner(ServerPlayer player) {
@@ -44,6 +43,7 @@ public final class FarEspTracking {
 
     /** True when {@code entity} should be tracked up to the view distance of {@code player}. */
     public static boolean extend(Entity entity, ServerPlayer player) {
-        return active() && isOwner(player) && MobEspRenderer.settings(entity, player) != null;
+        var snapshot = XRayConfigManager.tracking();
+        return snapshot.active() && isOwner(player) && MobEspRenderer.tracked(entity, player, snapshot);
     }
 }

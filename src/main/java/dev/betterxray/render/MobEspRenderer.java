@@ -1,5 +1,6 @@
 package dev.betterxray.render;
 
+import dev.betterxray.config.EspTrackingSnapshot;
 import dev.betterxray.config.MobEspGroup;
 import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
@@ -120,29 +121,39 @@ public final class MobEspRenderer {
         frameSettings.clear();
     }
 
-    /**
-     * ESP of {@code entity} as seen from {@code camera} (range check against its eyes). Also called
-     * on the integrated server thread with server entities ({@code FarEspTrackingMixin}); it only
-     * reads the config and the thread-safe type caches.
-     */
-    public static XRayConfig.ResolvedEsp settings(Entity entity, Entity camera) {
-        var config = XRayConfigManager.get();
-        if (!config.mobEspEnabled || entity.isRemoved()) return null;
+    private static TypeInfo candidate(Entity entity, Entity camera, int range) {
+        if (entity.isRemoved()) return null;
         TypeInfo info = info(entity.getType());
         if (info.marker()) return null;
         if (entity instanceof Player player && player.isSpectator()) return null;
         if (camera != null) {
             if (camera == entity) return null;
-            if (config.mobEspRangeBlocks > 0) {
+            if (range > 0) {
                 // Camera eyes to the bounding box center, without allocating Vec3s.
                 AABB box = entity.getBoundingBox();
                 double dx = (box.minX + box.maxX) * 0.5 - camera.getX();
                 double dy = (box.minY + box.maxY) * 0.5 - camera.getEyeY();
                 double dz = (box.minZ + box.maxZ) * 0.5 - camera.getZ();
-                if (!config.inEspRange(dx * dx + dy * dy + dz * dz)) return null;
+                if (dx * dx + dy * dy + dz * dz > (double)range * range) return null;
             }
             if (entity.hasIndirectPassenger(camera)) return null;
         }
+        return info;
+    }
+
+    static boolean tracked(Entity entity, Entity camera, EspTrackingSnapshot snapshot) {
+        TypeInfo info = candidate(entity, camera, snapshot.range());
+        if (info == null) return false;
+        if (entity instanceof ItemEntity item) return snapshot.itemEnabled(itemId(item.getItem().getItem()));
+        return snapshot.entityEnabled(info.id(), info.group());
+    }
+
+    /** Client-side rendering uses the live settings, including unsaved color previews. */
+    public static XRayConfig.ResolvedEsp settings(Entity entity, Entity camera) {
+        var config = XRayConfigManager.get();
+        if (!config.mobEspEnabled) return null;
+        TypeInfo info = candidate(entity, camera, config.mobEspRangeBlocks);
+        if (info == null) return null;
         if (entity instanceof ItemEntity item) return config.resolveItemEsp(itemId(item.getItem().getItem()));
         return config.resolveEsp(info.id(), info.group());
     }

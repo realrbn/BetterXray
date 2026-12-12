@@ -13,6 +13,9 @@ public final class XRayConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = Platform.configDir().resolve("betterxray.json");
     private static XRayConfig config = new XRayConfig();
+    private static volatile EspTrackingSnapshot tracking = EspTrackingSnapshot.capture(config);
+    public static EspTrackingSnapshot tracking() { return tracking; }
+    public static void publishTracking() { tracking = EspTrackingSnapshot.capture(config); }
     public static XRayConfig get() { return config; }
 
     public static void load() {
@@ -46,6 +49,7 @@ public final class XRayConfigManager {
         }
         config.sanitize();
         if (write) save();
+        else publishTracking();
     }
 
     /**
@@ -84,10 +88,14 @@ public final class XRayConfigManager {
         }
     }
 
-    public static void reset() { config = new XRayConfig(); }
+    public static void reset() {
+        config = new XRayConfig();
+        publishTracking();
+    }
 
     public static void save() {
         config.sanitize();
+        publishTracking();
         Path tmp = FILE.resolveSibling("betterxray.json.tmp");
         try {
             Files.createDirectories(FILE.getParent());

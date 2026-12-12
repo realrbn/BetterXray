@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.betterxray.validation.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "client": ["LevelRendererAccess", "ChatAccess"],
-  "injectors": {"defaultRequire": 1}
-}

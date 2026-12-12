@@ -57,8 +57,7 @@ supported on Fabric; on NeoForge and Forge the configuration is also available f
 ## Installation
 
 1. Install the mod loader for your Minecraft version (on Fabric also Fabric API).
-2. Download the jar matching your Minecraft version and loader from
-   [Releases](https://github.com/realrbn/BetterXray/releases) (or CurseForge):
+2. Download the `.jar` for your Minecraft version and mod loader from the [CurseForge files page](https://www.curseforge.com/minecraft/mc-mods/better-xray/files/all). Use the Game Versions and Mod Loaders filters to find the right file:
    - Fabric: `betterxray-<minecraft>-<version>.jar`
    - NeoForge: `betterxray-<minecraft>-neoforge-<version>.jar`
    - Forge: `betterxray-<minecraft>-forge-<version>.jar`
