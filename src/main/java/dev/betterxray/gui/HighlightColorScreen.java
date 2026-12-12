@@ -30,6 +30,7 @@ public final class HighlightColorScreen extends Screen {
     private int titleY;
     private Button colorButton;
     private Button globalButton;
+    private boolean sliderChanged;
 
     public HighlightColorScreen(Screen parent, Block block) {
         this(parent, BuiltInRegistries.BLOCK.getKey(block).toString(), block.getName());
@@ -66,7 +67,11 @@ public final class HighlightColorScreen extends Screen {
     private boolean inherits() { return !colors.get().containsKey(id); }
     private void setColor(int color) {
         putColor(color);
+        saveColor();
+    }
+    private void saveColor() {
         XRayConfigManager.save();
+        sliderChanged = false;
     }
     /** Without saving, for the sliders; {@link #removed()} saves. */
     private void putColor(int color) { colors.get().put(id, color | 0xff000000); }
@@ -120,7 +125,7 @@ public final class HighlightColorScreen extends Screen {
         colorButton.setTooltip(Tooltip.create(Component.translatable("option.betterxray.esp_color_hint")));
         globalButton = Button.builder(Component.translatable(resetKey), b -> {
             colors.get().remove(id);
-            XRayConfigManager.save();
+            saveColor();
             rebuildWidgets();
         }).build();
         globalButton.setTooltip(Tooltip.create(Component.translatable(resetTooltipKey)));
@@ -138,6 +143,7 @@ public final class HighlightColorScreen extends Screen {
                 }
                 @Override protected void applyValue() {
                     putColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
+                    sliderChanged = true;
                     colorButton.setMessage(colorLabel());
                     globalButton.active = !inherits();
                 }
@@ -162,5 +168,5 @@ public final class HighlightColorScreen extends Screen {
         GlassTheme.title(g, font, Component.literal(font.plainSubstrByWidth(title.getString(), Math.max(0, width - 16))), width / 2, titleY);
     }
     @Override public void onClose() { Mc.setScreen(minecraft, parent); }
-    @Override public void removed() { XRayConfigManager.save(); }
+    @Override public void removed() { if (sliderChanged) saveColor(); }
 }

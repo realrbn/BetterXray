@@ -69,7 +69,6 @@ public final class PresetClipboard {
         Mc.setScreen(client, new ConfirmScreen(accepted -> {
             if (accepted) {
                 PresetTransfer.apply(config, index, imported);
-                XRayConfigManager.save();
                 XRayRenderController.apply();
                 toast(client, "message.betterxray.preset_import.done_title",
                     Component.translatable("message.betterxray.preset_import.done", incoming, imported.blocks().size()));

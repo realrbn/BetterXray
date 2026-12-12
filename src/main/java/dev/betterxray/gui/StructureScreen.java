@@ -44,6 +44,7 @@ public final class StructureScreen extends Screen {
 
         var finder = Button.builder(state("option.betterxray.structure_finder", config.structureFinderEnabled), b -> {
             config.structureFinderEnabled = !config.structureFinderEnabled;
+            StructureFinder.invalidate();
             XRayConfigManager.save();
             b.setMessage(state("option.betterxray.structure_finder", config.structureFinderEnabled));
         }).build();
@@ -104,7 +105,7 @@ public final class StructureScreen extends Screen {
         g.centeredText(font, info(), width / 2, infoY, GlassTheme.TEXT_MUTED);
     }
 
-    @Override public void onClose() { XRayConfigManager.save(); Mc.setScreen(minecraft, parent); }
+    @Override public void onClose() { Mc.setScreen(minecraft, parent); }
 
     private static final class StructureList extends SelectionList<StructureList.Row> {
         private static final int ROW_INSET = 12;
@@ -154,6 +155,7 @@ public final class StructureScreen extends Screen {
                 var selected = XRayConfigManager.get().structures;
                 if (selected()) group.structures().forEach(selected::remove);
                 else selected.addAll(group.structures());
+                StructureFinder.invalidate();
                 XRayConfigManager.save();
             }
 

@@ -264,27 +264,33 @@ public final class MobEspRenderer {
     }
     //?}
 
-    /** Collects always-on-top gizmos; the caller opens the per-frame gizmo collection. */
     /** Type and position of each ESP target in the last rendered frame (used by tests). */
     public record RenderedTarget(EntityType<?> type, double x, double y, double z) {}
+    private static final boolean VALIDATION = dev.betterxray.compat.Platform.isModLoaded("betterxray_validation");
+    private static int lastBoxes;
+    public static int lastDrawnBoxes() { return lastBoxes; }
     private static java.util.List<RenderedTarget> lastRendered = java.util.List.of();
     public static java.util.List<RenderedTarget> lastRenderedTargets() { return lastRendered; }
 
     public static void renderBoxes(Iterable<? extends EntityRenderState> states, Vec3 cameraPos,
                                    Quaternionf orientation, Frustum frustum) {
-        var rendered = new java.util.ArrayList<RenderedTarget>();
+        // Detailed target positions are only used by diagnostics and validation fixtures.
+        var rendered = VALIDATION || dev.betterxray.debug.DebugMode.enabled() ? new java.util.ArrayList<RenderedTarget>() : null;
+        int boxes = 0;
         for (var state : states) {
             var data = (MobEspRenderState)state;
-            if (data.betterxray$espBox() != null || state.outlineColor != EntityRenderState.NO_OUTLINE
-                || data.betterxray$playerLabel() != null)
-                rendered.add(new RenderedTarget(state.entityType, state.x, state.y, state.z));
             var box = data.betterxray$espBox();
-            if (box != null && frustum.isVisible(box))
-                Gizmos.cuboid(box, GizmoStyle.stroke(data.betterxray$espColor(), 2.5f)).setAlwaysOnTop();
             var label = data.betterxray$playerLabel();
+            if (rendered != null && (box != null || state.outlineColor != EntityRenderState.NO_OUTLINE || label != null))
+                rendered.add(new RenderedTarget(state.entityType, state.x, state.y, state.z));
+            if (box != null && frustum.isVisible(box)) {
+                Gizmos.cuboid(box, GizmoStyle.stroke(data.betterxray$espColor(), 2.5f)).setAlwaysOnTop();
+                boxes++;
+            }
             if (label != null) renderLabel(label, cameraPos, orientation, frustum);
         }
-        lastRendered = rendered;
+        lastBoxes = boxes;
+        lastRendered = rendered == null ? java.util.List.of() : rendered;
     }
 
     /**

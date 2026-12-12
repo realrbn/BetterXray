@@ -107,9 +107,13 @@ public abstract class SectionCompilerMixin {
                 //? if (fabric || forge) && >=26.4 {
                 /^// Fabric/Forge 26.4 vertex data has no alpha: the transparency rides in the packed position (FaintQuadBuffer).
                 SectionBufferBuilder translucent = getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT);
-                ((FaintQuadBuffer)translucent).xray$setTransparency(255 - (XRayState.terrainAlpha(0xff000000) >>> 24));
-                translucent.addQuad(qx, qy, qz, quad, instance);
-                ((FaintQuadBuffer)translucent).xray$setTransparency(0);
+                FaintQuadBuffer buffer = (FaintQuadBuffer)translucent;
+                buffer.xray$setTransparency(255 - (XRayState.terrainAlpha(0xff000000) >>> 24));
+                try {
+                    translucent.addQuad(qx, qy, qz, quad, instance);
+                } finally {
+                    buffer.xray$setTransparency(0);
+                }
                 ^///?} else if >=26.4 {
                 /^// NeoForge 26.4 keeps the tint alpha in the vertex data (SectionBufferBuilder patch) and its own
                 // terrain.vsh reads it: no FaintQuadBuffer or TerrainShaderPatch needed.

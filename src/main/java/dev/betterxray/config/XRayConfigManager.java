@@ -13,6 +13,8 @@ public final class XRayConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = Platform.configDir().resolve("betterxray.json");
     private static XRayConfig config = new XRayConfig();
+    // Keep protecting the original across later GUI saves and resets until a copy succeeds.
+    private static boolean backupRequired;
     private static volatile EspTrackingSnapshot tracking = EspTrackingSnapshot.capture(config);
     public static EspTrackingSnapshot tracking() { return tracking; }
     public static void publishTracking() { tracking = EspTrackingSnapshot.capture(config); }
@@ -22,7 +24,8 @@ public final class XRayConfigManager {
         // Written back once the file is created or lacks an entry added later (e.g. "debug"),
         // so every option shows up in the file. Invalid entries are dropped one by one; a file that
         // cannot be read at all is backed up once and replaced by the defaults.
-        boolean write = !Files.exists(FILE);
+        backupRequired = false;
+        boolean write = Files.notExists(FILE);
         if (write) config = new XRayConfig();
         else {
             try (var reader = Files.newBufferedReader(FILE)) {
@@ -37,19 +40,21 @@ public final class XRayConfigManager {
                     if (root.has("visibleBlocks") && !root.has("presets")) loaded.migrateLegacyVisibleBlocks(loaded.visibleBlocks);
                     if (!root.has("mobEspGroups")) loaded.migrateLegacyMobEsp();
                     config = loaded;
-                    if (!root.has("debug")) write = true;
-                    if (dropped[0] && backup()) write = true;
+                    backupRequired = dropped[0];
+                    write = backupRequired || !root.has("debug");
                 }
             } catch (Exception e) {
                 XRayClient.LOGGER.warn("[XRay] Invalid configuration; preserving a backup and using defaults", e);
                 config = new XRayConfig();
-                // Without a backup the file stays as it is, so nothing the user wrote is lost.
-                write = backup();
+                backupRequired = true;
+                write = true;
             }
         }
-        config.sanitize();
         if (write) save();
-        else publishTracking();
+        else {
+            config.sanitize();
+            publishTracking();
+        }
     }
 
     /**
@@ -82,8 +87,8 @@ public final class XRayConfigManager {
         try {
             Files.copy(FILE, FILE.resolveSibling("betterxray.invalid-" + System.currentTimeMillis() + ".json"));
             return true;
-        } catch (IOException backupError) {
-            XRayClient.LOGGER.warn("[XRay] Could not back up config", backupError);
+        } catch (IOException | SecurityException backupError) {
+            XRayClient.LOGGER.warn("[XRay] Could not back up config; skipping save to preserve the original", backupError);
             return false;
         }
     }
@@ -96,6 +101,10 @@ public final class XRayConfigManager {
     public static void save() {
         config.sanitize();
         publishTracking();
+        if (backupRequired) {
+            if (!Files.notExists(FILE) && !backup()) return;
+            backupRequired = false;
+        }
         Path tmp = FILE.resolveSibling("betterxray.json.tmp");
         try {
             Files.createDirectories(FILE.getParent());

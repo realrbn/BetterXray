@@ -31,6 +31,7 @@ public final class MobEspSettingsScreen extends Screen {
     private int titleY;
     private Button colorButton;
     private Button groupColorButton;
+    private boolean sliderChanged;
     private final AbstractSliderButton[] channels = new AbstractSliderButton[3];
 
     public MobEspSettingsScreen(Screen parent, EntityType<?> type) {
@@ -74,6 +75,7 @@ public final class MobEspSettingsScreen extends Screen {
             if (own != null && own.isEmpty()) overrides().remove(id);
         }
         XRayConfigManager.save();
+        sliderChanged = false;
     }
 
     /** The settings shown: the group's own, or the mob's or item's after inheritance. */
@@ -222,13 +224,13 @@ public final class MobEspSettingsScreen extends Screen {
             // Name and health labels apply to all players (group screen and player screen alike).
             var name = Button.builder(nameLabel(), b -> {
                 config().playerEspName = !config().playerEspName;
-                XRayConfigManager.save();
+                changed();
                 b.setMessage(nameLabel());
             }).build();
             name.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_player_name")));
             var health = Button.builder(healthLabel(), b -> {
                 config().playerEspHealth = config().playerEspHealth.next();
-                XRayConfigManager.save();
+                changed();
                 b.setMessage(healthLabel());
             }).build();
             health.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_player_health")));
@@ -261,6 +263,7 @@ public final class MobEspSettingsScreen extends Screen {
                 }
                 @Override protected void applyValue() {
                     putColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
+                    sliderChanged = true;
                     if (colorButton != null) colorButton.setMessage(colorLabel());
                     if (groupColorButton != null) groupColorButton.active = !inheritsColor();
                 }
@@ -281,7 +284,7 @@ public final class MobEspSettingsScreen extends Screen {
             var reset = Button.builder(Component.translatable("button.betterxray.esp_reset_overrides", overrides), b -> {
                 Set<String> ids = groupMobIds();
                 config().clearEspOverrides(ids::contains);
-                XRayConfigManager.save();
+                changed();
                 rebuildWidgets();
             }).build();
             reset.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_reset_overrides")));
@@ -361,5 +364,5 @@ public final class MobEspSettingsScreen extends Screen {
         GlassTheme.title(g, font, Component.literal(font.plainSubstrByWidth(title.getString(), Math.max(0, width - 16))), width / 2, titleY);
     }
     @Override public void onClose() { Mc.setScreen(minecraft, parent); }
-    @Override public void removed() { changed(); }
+    @Override public void removed() { if (sliderChanged) changed(); }
 }

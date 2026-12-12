@@ -42,8 +42,8 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Structure Finder (singleplayer). The client never receives structure data, the
@@ -91,16 +91,12 @@ public final class StructureFinder {
 
     private static final int SCAN_TICKS = 20;
     private static volatile Scan last = Scan.EMPTY;
-    /** Last scan the debug checks ran on, and whether the finder was already off on the previous tick. */
-    private static Scan checked = Scan.EMPTY;
-    private static boolean wasOff = true;
-    /**
-     * Server of the scan queued on it but not finished yet, or null. A server that stops before
-     * running the task never finishes it; the next tick then frees the finder ({@link #tick}).
-     */
-    private static final AtomicReference<MinecraftServer> scanning = new AtomicReference<>();
-    /** Bumped whenever results are cleared; a scan still running for an older epoch is dropped. */
-    private static final AtomicInteger epoch = new AtomicInteger();
+    // Only the client owns the pending future and publishes results. A detached task can finish
+    // on the server without overwriting a newer scan or clearing its pending flag.
+    private record Context(MinecraftServer server, ResourceKey<Level> dimension, Set<String> selected) {}
+    private static Context context;
+    private static CompletableFuture<Scan> pending;
+    private static int epoch;
     private static int ticks = SCAN_TICKS;
     private static WeakReference<MinecraftServer> groupsServer = new WeakReference<>(null);
     private static List<Group> groups = List.of();
@@ -199,68 +195,69 @@ public final class StructureFinder {
         *///?}
     }
 
-    private static void clear() {
-        epoch.incrementAndGet();
+    /** Client thread, also called directly by the picker while the world is paused. */
+    public static void invalidate() {
+        if (context == null) return;
+        context = null;
+        if (pending != null) pending.cancel(false);
+        pending = null;
+        epoch++;
         last = Scan.EMPTY;
+        lastDrawnBoxes = 0;
         ticks = SCAN_TICKS;
     }
 
     public static Stats stats() {
         Scan scan = last;
         return new Stats(available(), scan.found().size(), scan.centerX(), scan.centerZ(), scan.radius(), scan.chunks(),
-            scan.nanos(), lastDrawnBoxes, epoch.get(), scanning.get() != null);
+            scan.nanos(), lastDrawnBoxes, epoch, pending != null);
     }
 
     public static void tick(Minecraft client) {
         var config = XRayConfigManager.get();
         MinecraftServer server = client.getSingleplayerServer();
-        MinecraftServer pending = scanning.get();
-        if (pending != null && pending != server && scanning.compareAndSet(pending, null)) {
-            // Queued on a server that is gone: its task never runs; a late result would be for an older epoch.
-            epoch.incrementAndGet();
-        }
         if (!config.structureFinderEnabled || config.structures.isEmpty() || server == null
             || client.level == null || client.player == null) {
-            // Results were cleared on an earlier tick; a scan published since then belongs to an older epoch.
-            if (DebugMode.enabled() && wasOff && !last.found().isEmpty())
-                DebugMode.violation("structure.found_while_off", last.found().size() + " structures published after the finder was switched off");
-            wasOff = true;
-            if (!last.found().isEmpty() || last.dimension() != null) clear();
+            invalidate();
             return;
         }
-        wasOff = false;
-        if (DebugMode.enabled() && last != checked) {
-            checked = last;
-            checkInvariants(checked);
+        ResourceKey<Level> dimension = client.level.dimension();
+        if (context == null || context.server() != server || !context.dimension().equals(dimension)
+                || !context.selected().equals(config.structures)) {
+            invalidate();
+            context = new Context(server, dimension, Set.copyOf(config.structures));
         }
-        if (++ticks < SCAN_TICKS || !scanning.compareAndSet(null, server)) return;
+        if (pending != null && pending.isDone()) {
+            try {
+                last = pending.join();
+                if (DebugMode.enabled()) checkInvariants(last);
+            } catch (CompletionException failure) {
+                dev.betterxray.XRayClient.LOGGER.warn("[XRay] Structure scan failed", failure.getCause());
+            } finally {
+                pending = null;
+            }
+        }
+        if (++ticks < SCAN_TICKS || pending != null) return;
         ticks = 0;
         groups();
         Map<String, Group> wanted = new HashMap<>();
-        for (String id : config.structures) {
+        for (String id : context.selected()) {
             Group group = groupOf.get(id);
             if (group != null) wanted.put(id, group);
         }
-        ResourceKey<Level> dimension = client.level.dimension();
         ChunkPos center = client.player.chunkPosition();
         int radius = Math.max(1, client.options.renderDistance().get());
-        int scanEpoch = epoch.get();
-        server.execute(() -> {
-            try {
-                long start = System.nanoTime();
-                int[] chunks = new int[1];
-                List<Found> found = scan(server.getLevel(dimension), center, radius, wanted, chunks);
-                //? if >=26.1 {
-                int centerX = center.x(), centerZ = center.z();
-                //?} else {
-                /*int centerX = center.x, centerZ = center.z;
-                *///?}
-                if (epoch.get() == scanEpoch)
-                    last = new Scan(dimension, found, centerX, centerZ, radius, chunks[0], System.nanoTime() - start);
-            } finally {
-                scanning.compareAndSet(server, null);
-            }
-        });
+        pending = CompletableFuture.supplyAsync(() -> {
+            long start = System.nanoTime();
+            int[] chunks = new int[1];
+            List<Found> found = scan(server.getLevel(dimension), center, radius, wanted, chunks);
+            //? if >=26.1 {
+            int centerX = center.x(), centerZ = center.z();
+            //?} else {
+            /*int centerX = center.x, centerZ = center.z;
+            *///?}
+            return new Scan(dimension, found, centerX, centerZ, radius, chunks[0], System.nanoTime() - start);
+        }, server);
     }
 
     /**
