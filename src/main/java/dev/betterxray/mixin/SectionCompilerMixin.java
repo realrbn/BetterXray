@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
+//? if (!fabric && >=26.1) || (fabric && >=26.4) {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /^*
- * NeoForge 26.x, Fabric 26.4 and Forge 26.4 mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
+ * NeoForge 26.x, Fabric 26.4 and Forge 26.x mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
  * 26.4 uses Indigo, see IndigoMixin; Fabric API 26.4 ships no renderer API/Indigo yet). Every block's
  * quads pass through a wrapped output after tint and shading: selected quads get full light and opaque
  * colors, deselected quads go into the translucent layer with the configured alpha (or are dropped at
@@ -49,7 +49,7 @@ public abstract class SectionCompilerMixin {
         SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
     //?}
 
-    // Forge 26.4 meshes through its ModelData overload; the vanilla one only delegates to it.
+    // Forge 26.x meshes through its ModelData overload; the vanilla one only delegates to it.
     //? if forge {
     /^private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
     ^///?} else
@@ -61,9 +61,11 @@ public abstract class SectionCompilerMixin {
             //? if forge
             //net.minecraftforge.client.model.data.ModelData modelData,
             Operation<Void> original,
-            //? if forge {
+            //? if forge && >=26.4 {
             /^// Forge's section model data map is the first Map local.
             @Local(ordinal = 1) Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
+            ^///?} else if forge {
+            /^@Local(ordinal = 1) Map<ChunkSectionLayer, BufferBuilder> startedLayers,
             ^///?} else if >=26.4 {
             /^@Local Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
             ^///?} else {

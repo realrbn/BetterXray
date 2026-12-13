@@ -62,10 +62,10 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             *///?} else if forge {
             /*// Embeddium (Forge 1.20.1), a Sodium 0.5 fork with real vertex alpha: no shader patch.
             return List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin", "SodiumVertexMixin", "SodiumSortMixin",
-                "SodiumWireframeMixin");
+                "SodiumWireframeMixin", "SodiumCaveTaskMixin");
             *///?} else {
             /*return List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin",
-                "SodiumVertexMixin", "SodiumShaderOptionsMixin", "SodiumShaderParserMixin", "SodiumWireframeMixin");
+                "SodiumVertexMixin", "SodiumShaderOptionsMixin", "SodiumShaderParserMixin", "SodiumWireframeMixin", "SodiumCaveTaskMixin");
             *///?}
         }
         var mixins = new ArrayList<>(renderMixins());
@@ -83,12 +83,14 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         // 26.x vanilla/Indigo meshing (Fabric and NeoForge): fluids after the blocks, water surfaces last (FluidOrder).
         //? if >=26.1
         mixins.add("FluidOrderMixin");
+        //? if <26.1
+        //mixins.add("CaveTaskMixin");
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
         // Debug HUD where the loader has no HUD render event.
-        //? if forge && >=1.21 && <26.4
+        //? if forge && >=1.21 && <26.3
         //mixins.add("DebugHudMixin");
         // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
         //? if forge && >=26.4
@@ -108,8 +110,8 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
                 "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin",
                 "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor");
         *///?}
-        //? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
-        /*// NeoForge and Fabric 26.4 with Fabric API 0.169.0 (no Indigo) mesh with the vanilla block renderer
+        //? if (!fabric && >=26.1) || (fabric && >=26.4) {
+        /*// Forge, NeoForge and Fabric 26.4 with Fabric API 0.169.0 (no Indigo) mesh with the vanilla block renderer
         // (SectionCompilerMixin) instead of Indigo.
         return List.of("SectionCompilerMixin", "ModelBlockRendererMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
             "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",

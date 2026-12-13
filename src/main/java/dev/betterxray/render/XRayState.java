@@ -21,6 +21,7 @@ import net.minecraft.world.level.BlockAndLightGetter;
 /*import net.minecraft.world.level.BlockAndTintGetter;
 *///?}
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Set;
 
 public final class XRayState {
@@ -217,7 +218,7 @@ public final class XRayState {
         int maxY = sectionTop + 16;
         // Sodium's copy only reaches 2 blocks past the meshed section and reads as dark air beyond.
         int reachTop = sectionTop + 2;
-        return cachedCaveSpace(level, neighbor, maxY, reachTop) && !CavePocket.contains(neighbor);
+        return cachedCaveSpace(level, neighbor, maxY, reachTop);
     }
 
     /**
@@ -226,10 +227,11 @@ public final class XRayState {
      * Only used between {@link #beginCompile()} and {@link #endCompile()} (vanilla and Indigo
      * SectionCompiler on 26.x: FluidOrderMixin; Sodium 0.8+: SodiumBlockMixin), where the world copy
      * and {@code maxY} stay the same; a different world copy also starts over. The player's own air
-     * space (CavePocket) changes between frames and is not cached.
+     * space is pinned for the whole task, including its fluids.
      */
     private static final class CaveMemo {
         boolean active;
+        LongOpenHashSet pocket;
         Object level;
         /** Packed position to 2 (cave space) or 1 (not); absent cells read as 0. */
         final Long2ByteOpenHashMap space = new Long2ByteOpenHashMap();
@@ -241,6 +243,7 @@ public final class XRayState {
         CaveMemo memo = CAVE_MEMO.get();
         memo.space.clear();
         memo.level = null;
+        memo.pocket = CavePocket.snapshot();
         memo.active = true;
     }
 
@@ -248,6 +251,7 @@ public final class XRayState {
     public static void endCompile() {
         CaveMemo memo = CAVE_MEMO.get();
         memo.active = false;
+        memo.pocket = null;
         memo.level = null;
         memo.space.clear();
     }
@@ -258,7 +262,7 @@ public final class XRayState {
     /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         CaveMemo memo = CAVE_MEMO.get();
-        if (!memo.active) return caveSpace(level, pos, maxY, reachTop);
+        if (!memo.active) return !CavePocket.snapshot().contains(pos.asLong()) && caveSpace(level, pos, maxY, reachTop);
         if (memo.level != level) {
             memo.space.clear();
             memo.level = level;
@@ -266,7 +270,7 @@ public final class XRayState {
         long key = pos.asLong();
         byte known = memo.space.get(key);
         if (known != 0) return known == 2;
-        boolean cave = caveSpace(level, pos, maxY, reachTop);
+        boolean cave = !memo.pocket.contains(key) && caveSpace(level, pos, maxY, reachTop);
         memo.space.put(key, cave ? (byte)2 : (byte)1);
         return cave;
     }

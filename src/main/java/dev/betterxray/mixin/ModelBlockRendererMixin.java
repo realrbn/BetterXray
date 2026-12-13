@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if (neoforge && >=26.1) || ((fabric || forge) && >=26.4) {
+//? if (!fabric && >=26.1) || (fabric && >=26.4) {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.render.XRayState;
@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /^*
- * Vanilla block meshing on NeoForge 26.x and Fabric 26.4: selected blocks emit their culled faces
+ * Vanilla block meshing on Forge 26.x, NeoForge 26.x and Fabric 26.4: selected blocks emit their culled faces
  * (enclosed ores stay complete) and skip ambient occlusion, which would darken them inside solid rock.
  ^/
 @Mixin(ModelBlockRenderer.class)
 public abstract class ModelBlockRendererMixin {
-    // Forge 26.4 has two overloads; the vanilla one only delegates to the ModelData one (a bare name picks the first).
+    // Forge 26.x has two overloads; the vanilla one only delegates to the ModelData one (a bare name picks the first).
     //? if forge {
     /^private static final String TESSELATE = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
     ^///?} else
