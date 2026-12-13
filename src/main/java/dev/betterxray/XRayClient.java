@@ -36,7 +36,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
-*///?} else if >=26.3 {
+*///?} else if >=26.2 {
 /*import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
@@ -165,7 +165,7 @@ public final class XRayClient {
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, event -> DebugHud.draw(event.getGuiGraphics()));
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new XRayConfigScreen(parent));
     }
-    *///?} else if >=26.3 {
+    *///?} else if >=26.2 {
     /*/// Forge 26.x (EventBus 7): called by {@link BetterXRay} on the physical client. The overlays are
     /// drawn by the shared render mixins, as on NeoForge and Fabric.
     static void init(FMLJavaModLoadingContext context) {

@@ -262,7 +262,7 @@ public final class XRayState {
     /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         CaveMemo memo = CAVE_MEMO.get();
-        if (!memo.active) return !CavePocket.snapshot().contains(pos.asLong()) && caveSpace(level, pos, maxY, reachTop);
+        if (!memo.active) return !CavePocket.contains(pos) && caveSpace(level, pos, maxY, reachTop);
         if (memo.level != level) {
             memo.space.clear();
             memo.level = level;

@@ -12,7 +12,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
  ^/
 @Mod("betterxray")
 public final class BetterXRay {
-    //? if >=26.3 {
+    //? if >=26.2 {
     /^public BetterXRay(FMLJavaModLoadingContext context) {
         if (FMLEnvironment.dist == Dist.CLIENT) XRayClient.init(context);
     }

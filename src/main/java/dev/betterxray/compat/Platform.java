@@ -36,8 +36,8 @@ public final class Platform {
         if (known != null) return known;
         //? if fabric {
         boolean loaded = FabricLoader.getInstance().isModLoaded(id);
-        //?} else if forge && >=26.3 {
-        /*// FML 66/67: the loading mod list is static. Not cached before it exists: the answer would be a guess.
+        //?} else if forge && >=26.2 {
+        /*// FML 65–67: the loading mod list is static. Not cached before it exists: the answer would be a guess.
         boolean loaded;
         try {
             loaded = LoadingModList.getModFileById(id) != null;
@@ -76,7 +76,7 @@ public final class Platform {
         //? if fabric {
         return FabricLoader.getInstance().getModContainer(id)
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("0");
-        //?} else if forge && >=26.3 {
+        //?} else if forge && >=26.2 {
         /*try {
             return LoadingModList.getMods().stream().filter(mod -> mod.getModId().equals(id)).findFirst()
                 .map(mod -> mod.getVersion().toString()).orElse("0");
@@ -113,7 +113,7 @@ public final class Platform {
         *///?}
     }
 
-    //? if neoforge || (forge && <26.3) {
+    //? if neoforge || (forge && <26.2) {
     /*private static LoadingModList loadingMods() {
         //? if >=1.21.11 {
         FMLLoader loader = FMLLoader.getCurrentOrNull();

@@ -28,6 +28,10 @@ public final class CavePocket {
         return pocket;
     }
 
+    public static boolean contains(BlockPos pos) {
+        return snapshot().contains(pos.asLong());
+    }
+
     public static void tick(Minecraft client, boolean fullRebuild) {
         ClientLevel level = client.level;
         if (level == null || client.player == null || !XRayState.caveFind()) {

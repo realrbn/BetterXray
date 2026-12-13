@@ -90,7 +90,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
         // Debug HUD where the loader has no HUD render event.
-        //? if forge && >=1.21 && <26.3
+        //? if forge && >=1.21 && <26.2
         //mixins.add("DebugHudMixin");
         // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
         //? if forge && >=26.4
