@@ -61,6 +61,13 @@ public abstract class RenderSetupMixin implements RenderSetupCopy {
     private static RenderSetup xray$create(RenderPipeline pipeline, Map<String, ?> textures, boolean lightmap,
         boolean overlay, LayeringTransform layering, OutputTarget target, TextureTransform transform,
         RenderSetup.OutlineProperty outline, boolean crumbling, boolean sort) { throw new AssertionError(); }
+    *///?} else if forge {
+    /*@Shadow @Final private Map<String, ?> texturesWithSamplers;
+    @Invoker("<init>")
+    private static RenderSetup xray$create(RenderPipeline pipeline, Map<String, ?> textures, boolean lightmap,
+        boolean overlay, LayeringTransform layering, OutputTarget target, TextureTransform transform,
+        RenderSetup.OutlineProperty outline, boolean crumbling, boolean sort, int bufferSize,
+        Map<String, ?> texturesWithSamplers) { throw new AssertionError(); }
     *///?} else {
     /*@Invoker("<init>")
     private static RenderSetup xray$create(RenderPipeline pipeline, Map<String, ?> textures, boolean lightmap,
@@ -82,6 +89,9 @@ public abstract class RenderSetupMixin implements RenderSetupCopy {
         //?} else if >=26.1 {
         /*return xray$create(pipeline, textures, useLightmap, useOverlay, layeringTransform, outputTarget,
             textureTransform, outlineProperty, affectsCrumbling, sort);
+        *///?} else if forge {
+        /*return xray$create(pipeline, textures, useLightmap, useOverlay, layeringTransform, outputTarget,
+            textureTransform, outlineProperty, affectsCrumbling, sort, bufferSize, texturesWithSamplers);
         *///?} else {
         /*return xray$create(pipeline, textures, useLightmap, useOverlay, layeringTransform, outputTarget,
             textureTransform, outlineProperty, affectsCrumbling, sort, bufferSize);

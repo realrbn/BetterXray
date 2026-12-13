@@ -90,7 +90,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
         // Debug HUD where the loader has no HUD render event.
-        //? if forge && >=1.21 && <26.2
+        //? if forge && >=1.21 && <1.21.11
         //mixins.add("DebugHudMixin");
         // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
         //? if forge && >=26.4
@@ -125,7 +125,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin", "HighlightLevelMixin", "UnderwaterFogMixin",
             "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspOutlineMixin", "MobEspLevelMixin",
             "MobEspVisibilityMixin", "MobEspSectionMixin", "NameTagMixin", "ChunkMapAccessor");
-        *///?} else if neoforge {
+        *///?} else if !fabric {
         /*return List.of("SectionCompilerMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "ChunkLayerMixin",
             "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor", "BlockEntityDispatcherMixin",
             "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin",

@@ -185,6 +185,56 @@ public abstract class SectionCompilerMixin {
         original.call(dispatcher, state, pos, level, pose, xray, cull && !selected, parts);
     }
 }
+*///?} else if forge && >=1.21.11 {
+/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.betterxray.render.XRayState;
+import dev.betterxray.render.XRayVertexConsumer;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.renderer.SectionBufferBuilderPack;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.chunk.SectionCompiler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+
+// Forge 1.21.11 collects model parts per layer before calling renderBatched with a single buffer.
+@Mixin(SectionCompiler.class)
+public abstract class SectionCompilerMixin {
+    @Shadow protected abstract BufferBuilder getOrBeginLayer(Map<ChunkSectionLayer, BufferBuilder> startedLayers,
+        SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
+
+    @WrapOperation(method = "compile", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/block/BlockRenderDispatcher;renderBatched(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;ZLjava/util/List;)V"))
+    private void xray$renderBatched(BlockRenderDispatcher dispatcher, BlockState state, BlockPos pos, BlockAndTintGetter level,
+            PoseStack pose, VertexConsumer buffer, boolean cull, List<BlockModelPart> parts, Operation<Void> original,
+            // Forge's model data map precedes the layer buffers.
+            @Local(ordinal = 1) Map<ChunkSectionLayer, BufferBuilder> startedLayers,
+            @Local(argsOnly = true) SectionBufferBuilderPack builders) {
+        if (XRayState.enabled()) {
+            if (XRayState.selected(state)) {
+                buffer = new XRayVertexConsumer(buffer, true);
+                cull = false;
+            } else {
+                boolean cave = XRayState.caveFind();
+                boolean hide = XRayState.hideTerrain();
+                if (hide && !cave) return;
+                VertexConsumer faint = hide ? null : getOrBeginLayer(startedLayers, builders, ChunkSectionLayer.TRANSLUCENT);
+                buffer = cave ? XRayVertexConsumer.cave(buffer, faint, level, pos) : new XRayVertexConsumer(faint, false);
+            }
+        }
+        original.call(dispatcher, state, pos, level, pose, buffer, cull, parts);
+    }
+}
 *///?} else if !fabric {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

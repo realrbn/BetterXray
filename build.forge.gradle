@@ -1,4 +1,4 @@
-// Forge 1.21.1 and 26.x ("1.21.1-forge", "26.4-forge" in settings.gradle.kts), built with ForgeGradle 7.
+// Forge 1.21.1, 1.21.11 and 26.x, built with ForgeGradle 7.
 // The shared src tree is the same as for Fabric and NeoForge; Stonecutter's "forge" constant selects the
 // loader-specific code. All run on official names: no reobfuscation, no refmap.
 plugins {
@@ -12,7 +12,7 @@ group = project.group
 base.archivesName = "betterxray-${minecraftVersion}-forge"
 
 def javaVersion = project.java_version.toInteger()
-// Forge 1.21.1 does not ship MixinExtras (mixinextras_version set: bundled as Jar-in-Jar); Forge 26.x does.
+// Only Forge 1.21.1 needs MixinExtras bundled as Jar-in-Jar here.
 def mixinExtras = project.findProperty('mixinextras_version')
 
 java {
@@ -111,7 +111,7 @@ def jarJarMetadata = tasks.register('jarJarMetadata') {
 
 if (validationRun) tasks.matching { it.name == 'runClient' }.configureEach { dependsOn installValidation }
 
-// No Sodium for Forge 1.21.1 and 26.x (Embeddium exists for NeoForge only): its mixins are not compiled.
+// These Forge targets do not compile Sodium mixins.
 sourceSets.main.java.exclude 'dev/betterxray/compat/sodium/**'
 
 tasks.named('processResources') {

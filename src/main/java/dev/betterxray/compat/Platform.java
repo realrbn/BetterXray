@@ -115,7 +115,7 @@ public final class Platform {
 
     //? if neoforge || (forge && <26.2) {
     /*private static LoadingModList loadingMods() {
-        //? if >=1.21.11 {
+        //? if neoforge && >=1.21.11 {
         FMLLoader loader = FMLLoader.getCurrentOrNull();
         return loader == null ? null : loader.getLoadingModList();
         //?} else {

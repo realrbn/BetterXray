@@ -1,6 +1,6 @@
 package dev.betterxray.render;
 
-//? if <1.21.11 || (neoforge && <26.1) {
+//? if <1.21.11 || (!fabric && <26.1) {
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -12,7 +12,7 @@ import net.minecraft.util.ARGB;
 //?}
 
 /^*
- * Chunk-mesh vertex filter for the vanilla block renderer (Fabric before 1.21.11, NeoForge):
+ * Chunk-mesh vertex filter for the vanilla block renderer (Fabric before 1.21.11, NeoForge, Forge):
  * deselected geometry gets the configured alpha, selected geometry full light and at least
  * 80 % directional brightness. For Cave-Find ({@link #cave}) the decision is made per quad:
  * faces toward underground air are written opaque and fully lit into the block's own layer.

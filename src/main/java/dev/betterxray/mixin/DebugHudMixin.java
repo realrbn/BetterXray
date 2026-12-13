@@ -1,6 +1,6 @@
 package dev.betterxray.mixin;
 
-//? if forge && >=1.21 && <26.2 {
+//? if forge && >=1.21 && <1.21.11 {
 /*import dev.betterxray.debug.DebugHud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
