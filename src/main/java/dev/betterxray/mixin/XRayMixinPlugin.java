@@ -90,8 +90,8 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         mixins.add("FarEspTrackingMixin");
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
-        // Debug HUD where the loader has no HUD render event.
-        //? if forge && >=1.21 && <1.21.11
+        // Forge 1.21.1 lacks a HUD event. NeoForge renamed RenderGuiEvent to RenderHudEvent in 26.4.0.6-beta.
+        //? if (forge && >=1.21 && <1.21.11) || (neoforge && >=26.4)
         //mixins.add("DebugHudMixin");
         // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
         //? if forge && >=26.4

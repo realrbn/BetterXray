@@ -33,6 +33,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+//? if <26.4
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -162,6 +163,7 @@ public final class XRayClient {
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(RendererCompatibility::initialize));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> XRayCommands.register(event.getDispatcher()));
+        //? if <26.4
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, event -> DebugHud.draw(event.getGuiGraphics()));
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new XRayConfigScreen(parent));
     }
