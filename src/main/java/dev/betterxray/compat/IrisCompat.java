@@ -2,7 +2,7 @@ package dev.betterxray.compat;
 
 import dev.betterxray.XRayClient;
 //? if fabric && >=26.3 {
-// 26.4 moved RenderPipeline back to blaze3d (Iris 1.12 follows).
+// The RenderPipeline package depends on Minecraft, even with Iris 1.12 on both targets.
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
 *///?} else {
@@ -13,7 +13,7 @@ import net.irisshaders.iris.api.v0.IrisProgram;
 //?}
 
 /**
- * Shader support: the only class that calls Iris directly. Fabric 26.3 (Iris 1.11) and 26.4 (Iris 1.12)
+ * Shader support: the only class that calls Iris directly. Fabric 26.3 and 26.4
  * compile against Iris' API; every other target (and a game without Iris) gets the no-op branch. Iris maps
  * render pipelines by identity to shader-pack programs and keeps the pipeline's own state (depth,
  * blending) for the override, so Better X-Ray's pipeline copies only need to be made known.
@@ -57,6 +57,13 @@ public final class IrisCompat {
             return false;
         }
     }
+
+    //? if <26.4 {
+    private static final boolean IRIS_112 = PRESENT && Platform.modVersion("iris").startsWith("1.12.");
+    public static boolean needsDepthWorkaround() { return IRIS_112 && packInUse(); }
+    // Iris 1.12 on 26.3 throws "missing world texture for be_translucent" on copied model pipelines.
+    public static boolean hideFaintModels() { return IRIS_112 && packInUse(); }
+    //?}
 
     /** A faint block-entity copy: drawn with the pack's translucent block-entity program. */
     public static void assignFaintModel(Object pipeline) {

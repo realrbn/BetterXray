@@ -39,12 +39,13 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         if (!Platform.isClient()) return List.of();
         if (mixinPackage.endsWith(".iris")) {
             // Experimental shader opacity patch: Iris internals, optional config.
-            //? if fabric && >=26.4 {
-            /*// Iris 1.12 keeps the world depth in vanilla's always-on-top pass: gizmo lines without depth test.
-            if (Platform.isModLoaded("iris")) return List.of("IrisPatcherMixin", "IrisVertexMixin", "IrisUniformsMixin",
-                "IrisGizmoSubmitMixin", "IrisGizmoLinesMixin");
-            *///?} else if fabric && >=26.3 {
-            if (Platform.isModLoaded("iris")) return List.of("IrisPatcherMixin", "IrisVertexMixin", "IrisUniformsMixin");
+            //? if fabric && >=26.3 {
+            if (Platform.isModLoaded("iris")) {
+                // Iris 1.12 keeps world depth in vanilla's always-on-top pass.
+                if (Platform.modVersion("iris").startsWith("1.11.")) return List.of("IrisPatcherMixin", "IrisVertexMixin", "IrisUniformsMixin");
+                return List.of("IrisPatcherMixin", "IrisVertexMixin", "IrisUniformsMixin",
+                    "IrisGizmoSubmitMixin", "IrisGizmoLinesMixin");
+            }
             //?}
             return List.of();
         }

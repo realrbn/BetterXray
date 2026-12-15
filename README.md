@@ -47,7 +47,7 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 | 26.2    | Fabric (Loader 0.19.5+, API 0.161.0+) | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.2    | NeoForge 26.2.0.89+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.2    | Forge 65.1.8+ | 25+ | – |
-| 26.3    | Fabric (Loader 0.19.5+, API 0.160.7+) | 25+ | Sodium 0.9.2+ (0.9.x), Iris 1.11.x |
+| 26.3    | Fabric (Loader 0.19.5+, API 0.160.7+) | 25+ | Sodium 0.9.2+ (0.9.x), Iris 1.11.7 through 1.12.x |
 | 26.3    | NeoForge 26.3.0.64-beta+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.3    | Forge 66.1.11+ | 25+ | – |
 | 26.4    | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
@@ -256,11 +256,13 @@ it off as well.
 
 - **Sodium** is supported in the versions listed above; other Sodium releases are declared
   incompatible. On Forge 1.20.1, **Embeddium** takes its place.
-- **Shader packs (Iris):** on Fabric 26.3 with Iris 1.11.x and Fabric 26.4 with Iris 1.12.x, X-Ray, Cave-Find, highlights and ESP
+- **Shader packs (Iris):** on Fabric 26.3 with Iris 1.11.7 through 1.12.x and Fabric 26.4 with Iris 1.12.x, X-Ray, Cave-Find, highlights and ESP
   keep working under an active shader pack (tested with Complementary, BSL, MakeUp Ultra Fast and
   Sildur's Vibrant). Packs using `separateAo` (Complementary, BSL) ignore the terrain opacity, so
   faint terrain is hidden there; the experimental **Shader Opacity** switch patches them to show it
-  anyway. On all other targets the effect is turned off while a shader pack is active.
+  anyway. On Fabric 26.3 with Iris 1.12.x and an active pack, X-Ray hides unselected block
+  entity models (such as bells) to avoid a crash when drawing them at partial opacity.
+  On targets without Iris support the effect is turned off while a shader pack is active.
 - **Entity Culling** is supported: it culls nothing while X-Ray or Cave-Find is on and leaves ESP
   targets alone.
 - **Nvidium** is not supported (it ignores the faint-block opacity); a hint is shown in chat when

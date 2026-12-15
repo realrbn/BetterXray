@@ -302,6 +302,16 @@ public final class MobEspRenderer {
         if (!frustum.isVisible(new AABB(label.anchor(), label.anchor()).inflate(1.0))) return;
         double distance = cameraPos.distanceTo(label.anchor());
         float px = 0.025f * (float)Math.max(1.0, distance / 6.0);
+        Vec3 anchor = label.anchor();
+        //? if fabric && >=26.3 && <26.4 {
+        // Iris 1.12 retains scene depth for always-on-top text and quads. Move the billboard
+        // along its view ray and scale it equally to preserve its projected position and size.
+        if (distance > 0.25 && dev.betterxray.compat.IrisCompat.needsDepthWorkaround()) {
+            double scale = 0.25 / distance;
+            anchor = cameraPos.add(anchor.subtract(cameraPos).scale(scale));
+            px *= (float) scale;
+        }
+        //?}
         Vector3f right = orientation.transform(new Vector3f(1, 0, 0)).mul(px);
         Vector3f up = orientation.transform(new Vector3f(0, 1, 0)).mul(px);
         Vector3f toward = orientation.transform(new Vector3f(0, 0, 1)).mul(px * 0.5f);
@@ -312,21 +322,21 @@ public final class MobEspRenderer {
             // Translucent quads are depth-sorted, so the frame, filled and empty parts never overlap.
             int frame = 0xc0000000;
             float split = -half + 2 * half * fraction;
-            quad(label.anchor(), right, up, null, -half - 1, y, half + 1, y + 1, frame);
-            quad(label.anchor(), right, up, null, -half - 1, y + 3, half + 1, y + 4, frame);
-            quad(label.anchor(), right, up, null, -half - 1, y + 1, -half, y + 3, frame);
-            quad(label.anchor(), right, up, null, half, y + 1, half + 1, y + 3, frame);
-            if (fraction > 0) quad(label.anchor(), right, up, null, -half, y + 1, split, y + 3,
+            quad(anchor, right, up, null, -half - 1, y, half + 1, y + 1, frame);
+            quad(anchor, right, up, null, -half - 1, y + 3, half + 1, y + 4, frame);
+            quad(anchor, right, up, null, -half - 1, y + 1, -half, y + 3, frame);
+            quad(anchor, right, up, null, half, y + 1, half + 1, y + 3, frame);
+            if (fraction > 0) quad(anchor, right, up, null, -half, y + 1, split, y + 3,
                 healthColor(label.health(), label.maxHealth()));
-            if (fraction < 1) quad(label.anchor(), right, up, null, split, y + 1, half, y + 3, 0x90000000);
+            if (fraction < 1) quad(anchor, right, up, null, split, y + 1, half, y + 3, 0x90000000);
             y += 5;
         }
         if (label.showNumbers()) {
-            text(label.anchor(), right, up, toward, font, healthText(label.health(), label.maxHealth(), label.absorption()),
+            text(anchor, right, up, toward, font, healthText(label.health(), label.maxHealth(), label.absorption()),
                 y, healthColor(label.health(), label.maxHealth()), px);
             y += 10;
         }
-        if (label.name() != null) text(label.anchor(), right, up, toward, font, label.name(), y, 0xffffffff, px);
+        if (label.name() != null) text(anchor, right, up, toward, font, label.name(), y, 0xffffffff, px);
     }
 
     /** One text line whose bottom edge is {@code bottom} pixels above the anchor, on a dark background. */
