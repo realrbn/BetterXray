@@ -282,7 +282,6 @@ shared `src` tree. Per-version settings live in `versions/<target>/gradle.proper
 ./gradlew :26.3:build           # a single target
 ./gradlew :26.3:runClient       # start a development client
 ./gradlew :26.3:runClient -Psodium -Pmodmenu
-./gradlew :26.3:runClientGameTest
 ```
 
 Target names are `<minecraft>`, `<minecraft>-neoforge` and `<minecraft>-forge`. The jars end up in

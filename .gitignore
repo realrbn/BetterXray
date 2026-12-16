@@ -1,10 +1,13 @@
+# Gradle caches and build outputs for all targets
 .gradle/
 .kotlin/
+.jdk/
 build/
 out/
 target/
 local.properties
 
+# Local Minecraft runs and logs
 run/
 run-server/
 runs/
@@ -12,23 +15,19 @@ run-validation/
 run-prod-validation/
 logs/
 crash-reports/
-hs_err_pid*.log
+*.log
 
+# Keep the Gradle wrapper available after cloning.
 *.jar
-!gradle/wrapper/gradle-wrapper.jar
 !**/gradle/wrapper/gradle-wrapper.jar
 *.class
 *.zip
 *.tar.gz
 
 release/
-**/release/
 
-*.log
-
+# Local research, tests and validation
 .research/
-**/.research/
-
 test/
 tests/
 gametest/
@@ -43,10 +42,13 @@ neoforgeValidation/
 *Tests.java
 RESULTS.md
 
+# Local documentation and artwork
+/artwork
 /DEVELOPMENT.md
 /TESTING.md
 /SHADERS.md
 
+# Editors and operating systems
 .idea/
 *.iml
 *.ipr
@@ -63,9 +65,9 @@ RESULTS.md
 Thumbs.db
 desktop.ini
 
+# Local credentials
 .env
 *.pem
 *.key
 *.keystore
 *.jks
-/artwork
