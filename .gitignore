@@ -1,8 +1,3 @@
-# ---------------------------------------------------------------
-# Better X-Ray - .gitignore (gilt für alle Unterprojekte)
-# ---------------------------------------------------------------
-
-# --- Gradle / Build-Ausgaben ---
 .gradle/
 .kotlin/
 build/
@@ -10,7 +5,6 @@ out/
 target/
 local.properties
 
-# --- Minecraft-Entwicklungsumgebung (Testwelten, Configs, Logs) ---
 run/
 run-server/
 runs/
@@ -20,26 +14,21 @@ logs/
 crash-reports/
 hs_err_pid*.log
 
-# --- Kompilierte Artefakte ---
-# Gradle-Wrapper-JAR muss im Repo bleiben, alle anderen JARs nicht
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
 !**/gradle/wrapper/gradle-wrapper.jar
 *.class
 *.zip
 *.tar.gz
-# Fertige Release-JARs gehören auf GitHub "Releases", nicht ins Repo
+
 release/
 **/release/
 
-# --- Logs ---
 *.log
 
-# --- Recherche-/Scratch-Ordner ---
 .research/
 **/.research/
 
-# --- Tests, GameTests und Validierung bleiben lokal ---
 test/
 tests/
 gametest/
@@ -54,15 +43,10 @@ neoforgeValidation/
 *Tests.java
 RESULTS.md
 
-# --- Interne Entwicklungsnotizen (nur lokal) ---
 /DEVELOPMENT.md
 /TESTING.md
 /SHADERS.md
 
-# --- Lokale Tool-Konfiguration ---
-.claude/
-
-# --- IDEs ---
 .idea/
 *.iml
 *.ipr
@@ -75,12 +59,10 @@ RESULTS.md
 .vs/
 *.code-workspace
 
-# --- Betriebssystem ---
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# --- Geheimnisse / lokale Konfiguration ---
 .env
 *.pem
 *.key
