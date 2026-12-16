@@ -16,7 +16,7 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        versions("1.20.1", "1.21.1", "1.21.11", "26.2", "26.3", "26.4")
+        versions("1.20.1", "1.21.1", "1.21.11", "26.2", "26.3", "26.4", "26.4.1")
         version("1.20.1-forge", "1.20.1").buildscript("build.forge-legacy.gradle.kts")
         version("1.21.1-forge", "1.21.1").buildscript("build.forge.gradle")
         version("1.21.11-forge", "1.21.11").buildscript("build.forge.gradle")
