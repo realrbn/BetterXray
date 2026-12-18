@@ -77,7 +77,7 @@ public final class RendererCompatibility {
     public static void refresh() {
         boolean supported = rendererSupported && !irisUnavailable;
         // An active shader pack disables the effect unless this target supports the installed Iris
-        // (Fabric 26.3+, tested version range and API revision: IrisCompat.shadersSupported).
+        // (tested version range and API revision: IrisCompat.shadersSupported).
         if (supported && iris != null && !IrisCompat.shadersSupported()) {
             try { supported = !((Boolean)shaderPackInUse.invoke(iris)); }
             catch (ReflectiveOperationException e) { supported = false; irisUnavailable = true; }

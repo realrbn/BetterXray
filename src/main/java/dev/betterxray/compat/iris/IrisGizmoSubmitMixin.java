@@ -1,7 +1,7 @@
 package dev.betterxray.compat.iris;
 
-// Iris 1.12 (Fabric 26.3+) only: always-on-top gizmos under a shader pack (IrisGizmoLinesMixin).
-//? if fabric && >=26.3 {
+// Iris 1.12 only: always-on-top gizmos under a shader pack (IrisGizmoLinesMixin).
+//? if irisSupport {
 import dev.betterxray.render.OnTopGizmos;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;

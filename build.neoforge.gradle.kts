@@ -38,6 +38,8 @@ tasks.named<ProcessResources>("processNeoforgeValidationResources") { exclude("M
 // Sodium ships as a container jar with its own mod locator: compile against its extracted inner
 // jars; dev runs install the real release jar into run/mods exactly like a player would (-Psodium).
 val sodiumBundle = configurations.create("sodiumBundle") { isTransitive = false }
+val irisJar = configurations.create("irisJar") { isTransitive = false }
+val irisVersion = findProperty("iris_version") as String?
 
 val extractSodium = tasks.register<Copy>("extractSodium") {
     from({ zipTree(sodiumBundle.singleFile) }) {
@@ -52,7 +54,9 @@ val extractSodium = tasks.register<Copy>("extractSodium") {
 val entityCullingJar = configurations.create("entityCullingJar") { isTransitive = false }
 
 val syncDevMods = tasks.register("syncDevMods") {
-    val withSodium = project.hasProperty("sodium")
+    val withIris = irisVersion != null && project.hasProperty("iris")
+    val withSodium = project.hasProperty("sodium") || withIris
+    if (withIris) inputs.files(irisJar)
     val withEntityCulling = project.hasProperty("entityculling")
     if (withEntityCulling) inputs.files(entityCullingJar)
     val runDirs = listOf(project.file("run"), project.file("run-validation"))
@@ -64,6 +68,9 @@ val syncDevMods = tasks.register("syncDevMods") {
             modsDir.mkdirs()
             modsDir.listFiles()?.filter { it.name.startsWith("sodium-") }?.forEach { it.delete() }
             if (withSodium) project.copy { from(sodiumBundle); into(modsDir) }
+            // Only manage the Iris copy installed by this task.
+            if (withIris) project.copy { from(irisJar); rename { "iris-betterxray-dev.jar" }; into(modsDir) }
+            else if (irisVersion != null) modsDir.resolve("iris-betterxray-dev.jar").delete()
             modsDir.listFiles()?.filter { it.name.startsWith("entityculling-") }?.forEach { it.delete() }
             if (withEntityCulling) project.copy { from(entityCullingJar); into(modsDir) }
             // Dev runs enable NeoForge's Blaze3D validation layer (off in production). Its wrapped
@@ -79,6 +86,10 @@ val syncDevMods = tasks.register("syncDevMods") {
 
 dependencies {
     sodiumBundle("maven.modrinth:sodium:${property("sodium_version")}")
+    if (irisVersion != null) {
+        irisJar("maven.modrinth:iris:$irisVersion")
+        compileOnly(files(irisJar))
+    }
     if (project.hasProperty("entityculling")) entityCullingJar("maven.modrinth:entityculling:${property("entityculling_version")}")
     compileOnly(fileTree(layout.buildDirectory.dir("sodium-libs")) { include("*.jar") }.builtBy(extractSodium))
 }
@@ -140,9 +151,10 @@ tasks.matching { it.name == "runClient" || it.name == "runValidation" }.configur
 tasks.processResources {
     val props = mapOf(
         "version" to project.version.toString(),
-        "minecraft_version" to minecraftVersion,
+        "minecraft_version" to (project.findProperty("minecraft_dependency") ?: minecraftVersion).toString(),
         "neo_version_range" to project.property("neo_version_range").toString(),
         "sodium_range" to project.property("sodium_range").toString(),
+        "iris_mixins" to if (irisVersion != null) "[[mixins]]\nconfig=\"betterxray.iris.mixins.json\"" else "",
         "java_version" to javaVersion.toString(),
         // NeoForge 26.x reads the square mod icon from iconFile and warns about logoFile.
         "icon_key" to if (stonecutter.eval(minecraftVersion, ">=26.1")) "iconFile" else "logoFile"

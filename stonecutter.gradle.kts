@@ -25,6 +25,8 @@ stonecutter parameters {
         else -> "fabric"
     }
     constants.match(loader, "fabric", "neoforge", "forge")
+    constants.put("irisSupport", (loader == "fabric" && eval(v, ">=26.3")) ||
+        (loader == "neoforge" && eval(v, ">=26.4")))
     // 1.21.11 renamed ResourceLocation to Identifier (Mojang mappings).
     replacements.regex(eval(v, ">=1.21.11")) {
         replace("\\bResourceLocation\\b", "Identifier")

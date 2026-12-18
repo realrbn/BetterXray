@@ -1,7 +1,7 @@
 package dev.betterxray.compat.iris;
 
-// Iris 1.12 (Fabric 26.3+) only: always-on-top gizmo lines under a shader pack.
-//? if fabric && >=26.3 {
+// Iris 1.12 only: always-on-top gizmo lines under a shader pack.
+//? if irisSupport {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;

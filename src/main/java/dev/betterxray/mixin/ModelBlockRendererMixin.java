@@ -20,8 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  ^/
 @Mixin(ModelBlockRenderer.class)
 public abstract class ModelBlockRendererMixin {
-    // Forge 26.x has two overloads; the vanilla one only delegates to the ModelData one (a bare name picks the first).
-    //? if forge {
+    // Only the implementing overload reads ambientOcclusion. Forge 67.0.6 and 68 dropped the ModelData overload.
+    //? if forge && >=26.4 {
+    /^private static final String TESSELATE = "tesselateBlock*";
+    ^///?} else if forge {
     /^private static final String TESSELATE = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
     ^///?} else
     private static final String TESSELATE = "tesselateBlock";

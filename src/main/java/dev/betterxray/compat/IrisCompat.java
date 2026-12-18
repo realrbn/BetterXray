@@ -1,7 +1,7 @@
 package dev.betterxray.compat;
 
 import dev.betterxray.XRayClient;
-//? if fabric && >=26.3 {
+//? if irisSupport {
 // The RenderPipeline package depends on Minecraft, even with Iris 1.12 on both targets.
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -13,13 +13,13 @@ import net.irisshaders.iris.api.v0.IrisProgram;
 //?}
 
 /**
- * Shader support: the only class that calls Iris directly. Fabric 26.3 and 26.4
+ * Shader support: the only class that calls Iris directly. Fabric 26.3+ and NeoForge 26.4+
  * compile against Iris' API; every other target (and a game without Iris) gets the no-op branch. Iris maps
  * render pipelines by identity to shader-pack programs and keeps the pipeline's own state (depth,
  * blending) for the override, so Better X-Ray's pipeline copies only need to be made known.
  */
 public final class IrisCompat {
-    //? if fabric && >=26.3 {
+    //? if irisSupport {
     private static final boolean PRESENT = Platform.isModLoaded("iris");
     /** API revision 4: assignPipeline (0.3), shadow programs and callbacks (0.4). */
     private static final int MIN_API_REVISION = 4;
@@ -28,7 +28,7 @@ public final class IrisCompat {
 
     /**
      * X-Ray stays on under an active shader pack: Iris is within the tested range of this target
-     * ({@code iris_supported} in versions/&lt;mc&gt;/gradle.properties, stored in fabric.mod.json) and
+     * (Fabric metadata or NeoForge 1.12.5+ within 1.12.x) and
      * offers API revision 4. Otherwise the old guard applies. Decided once per game start.
      */
     public static boolean shadersSupported() {
@@ -39,14 +39,23 @@ public final class IrisCompat {
     private static boolean evaluateGate() {
         if (!PRESENT) return false;
         String version = Platform.modVersion("iris");
+        //? if fabric {
         String range = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("betterxray")
             .map(mod -> mod.getMetadata().getCustomValue("betterxray:iris_supported"))
             .map(value -> value.getType() == net.fabricmc.loader.api.metadata.CustomValue.CvType.STRING ? value.getAsString() : "")
             .orElse("");
+        //?} else {
+        /*String range = ">=1.12.5 <1.13";
+        *///?}
         try {
             int api = IrisApi.getInstance().getMinorApiRevision();
+            //? if fabric {
             boolean inRange = !range.isBlank() && net.fabricmc.loader.api.metadata.version.VersionPredicate.parse(range)
                 .test(net.fabricmc.loader.api.Version.parse(version));
+            //?} else {
+            /*// FML reports the build suffix from neoforge.mods.toml, e.g. 1.12.5+mc26.4.1.
+            boolean inRange = version.matches("1\\.12\\.([5-9]|[1-9][0-9]+)(\\+.*)?");
+            *///?}
             boolean supported = inRange && api >= MIN_API_REVISION;
             if (supported) XRayClient.LOGGER.info("[XRay] Iris {} (API 0.{}): shader packs supported", version, api);
             else XRayClient.LOGGER.warn("[XRay] Iris {} (API 0.{}) is outside the tested range '{}' (API >= 0.{}); "
@@ -118,7 +127,7 @@ public final class IrisCompat {
         catch (LinkageError e) { broken = true; return false; }
     }
 
-    /** Iris is installed on a target with shader support (Fabric 26.3+). */
+    /** Iris is installed on a target with shader support. */
     public static boolean available() { return PRESENT; }
 
     /**

@@ -115,7 +115,7 @@ if (validationRun) tasks.matching { it.name == 'runClient' }.configureEach { dep
 sourceSets.main.java.exclude 'dev/betterxray/compat/sodium/**'
 
 tasks.named('processResources') {
-    def props = [version: project.version.toString(), minecraft_version: minecraftVersion,
+    def props = [version: project.version.toString(), minecraft_version: project.findProperty('minecraft_dependency') ?: minecraftVersion,
                  forge_version: (project.findProperty('forge_min') ?: project.forge_version).toString(), java_version: javaVersion.toString()]
     // Forge's Mixin (0.8.7 in Forge 26.4) knows compatibility levels up to JAVA_21; the Java 25 classes load anyway.
     def mixinProps = props + [java_version: Math.min(javaVersion, 21).toString()]

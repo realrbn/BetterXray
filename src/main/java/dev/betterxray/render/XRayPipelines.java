@@ -42,7 +42,7 @@ public final class XRayPipelines {
             return RenderType.create("betterxray_faint_model", setup.xray$copy(pipeline));
         });
     }
-    //? if fabric && >=26.3 {
+    //? if irisSupport {
     private static final Map<RenderType, RenderType> ON_TOP_COPIES = new IdentityHashMap<>();
     /*
      * Always-on-top gizmo lines under a shader pack (OnTopGizmos): the same line pipeline without

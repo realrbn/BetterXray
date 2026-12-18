@@ -1,7 +1,7 @@
 package dev.betterxray.compat.iris;
 
-// Iris 1.11/1.12 (Fabric 26.3+) only: experimental faint terrain under separateAo packs.
-//? if fabric && >=26.3 {
+// Iris 1.11/1.12 only: experimental faint terrain under separateAo packs.
+//? if irisSupport {
 import dev.betterxray.compat.IrisCompat;
 import net.irisshaders.iris.vertices.sodium.terrain.ChunkVertexExtension;
 import net.irisshaders.iris.vertices.sodium.terrain.XHFPTerrainVertex;

@@ -1,6 +1,6 @@
 package dev.betterxray.render;
 
-//? if fabric && >=26.3 {
+//? if irisSupport {
 import dev.betterxray.compat.IrisCompat;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -8,7 +8,7 @@ import java.util.Set;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 /*
- * Fabric 26.3+ with Iris 1.12: always-on-top gizmo lines are drawn without depth test while a shader
+ * Iris 1.12: always-on-top gizmo lines are drawn without depth test while a shader
  * pack is active (compat/iris/IrisGizmoSubmitMixin, IrisGizmoLinesMixin). Groups are submitted and
  * built on the render thread, one build per submitted group per frame.
  */

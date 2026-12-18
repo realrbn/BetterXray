@@ -16,6 +16,8 @@ config="betterxray.mixins.json"
 [[mixins]]
 config="betterxray.sodium.mixins.json"
 
+${iris_mixins}
+
 [[dependencies.betterxray]]
 modId="neoforge"
 type="required"

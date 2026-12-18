@@ -50,9 +50,15 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 | 26.3    | Fabric (Loader 0.19.5+, API 0.160.7+) | 25+ | Sodium 0.9.2+ (0.9.x), Iris 1.11.7 through 1.12.x |
 | 26.3    | NeoForge 26.3.0.64-beta+ | 25+ | Sodium 0.9.2+ (0.9.x) |
 | 26.3    | Forge 66.1.11+ | 25+ | – |
-| 26.4    | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.x |
-| 26.4    | NeoForge 26.4.0.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x) |
+| 26.4    | Fabric (Loader 0.20.1+, API 0.169.0+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.3+ (1.12.x) |
+| 26.4    | NeoForge 26.4.0.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.5+ (1.12.x) |
 | 26.4    | Forge 67.0.0+ | 25+ | – |
+| 26.4.1  | Fabric (Loader 0.20.1+, API 0.169.4+) | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.5+ (1.12.x) |
+| 26.4.1  | NeoForge 26.4.1.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.5+ (1.12.x) |
+| 26.4.1  | Forge 68.0.0+ | 25+ | – |
+
+For Minecraft **26.4 and 26.4.1**, use the same **26.4.1** Better X-Ray jar for your loader.
+Choose the loader and optional mods that match your installed Minecraft version.
 
 All builds share the same feature set. [Mod Menu](https://modrinth.com/mod/modmenu) is optionally
 supported on Fabric; on NeoForge and Forge the configuration is also available from the Mods screen.
@@ -256,9 +262,9 @@ it off as well.
 
 - **Sodium** is supported in the versions listed above; other Sodium releases are declared
   incompatible. On Forge 1.20.1, **Embeddium** takes its place.
-- **Shader packs (Iris):** on Fabric 26.3 with Iris 1.11.7 through 1.12.x and Fabric 26.4 with Iris 1.12.x, X-Ray, Cave-Find, highlights and ESP
-  keep working under an active shader pack (tested with Complementary, BSL, MakeUp Ultra Fast and
-  Sildur's Vibrant). Packs using `separateAo` (Complementary, BSL) ignore the terrain opacity, so
+- **Shader packs (Iris):** on Fabric 26.3, 26.4 and 26.4.1 and NeoForge 26.4 and 26.4.1, install Iris
+  and Sodium for your loader using the versions listed above. X-Ray, Cave-Find, highlights and ESP
+  keep working under an active shader pack. Packs using `separateAo` (Complementary, BSL) ignore the terrain opacity, so
   faint terrain is hidden there; the experimental **Shader Opacity** switch patches them to show it
   anyway. On Fabric 26.3 with Iris 1.12.x and an active pack, X-Ray hides unselected block
   entity models (such as bells) to avoid a crash when drawing them at partial opacity.

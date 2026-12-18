@@ -1,7 +1,8 @@
 package dev.betterxray.compat.iris;
 
-// Iris 1.11/1.12 (Fabric 26.3+) only: experimental faint terrain under separateAo packs.
-//? if fabric && >=26.3 {
+// Iris 1.11/1.12 only: experimental faint terrain under separateAo packs.
+//? if irisSupport {
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.XRayClient;
 import dev.betterxray.compat.IrisCompat;
 import dev.betterxray.compat.IrisShaderPatch;
@@ -27,11 +28,11 @@ import java.util.Map;
 public abstract class IrisPatcherMixin {
     private static final boolean DUMP = Boolean.getBoolean("betterxray.debug.dumpShaders");
 
+    // Iris 1.12.5 adds a trailing translucent flag. Only capture the two arguments used for dumps.
     @Inject(method = "patchSodium", at = @At("RETURN"), cancellable = true, remap = false)
-    private static void xray$faintOpacity(String name, String vertex, String geometry, String tessControl, String tessEval,
-                                          String fragment, net.irisshaders.iris.gl.blending.AlphaTest alpha,
-                                          it.unimi.dsi.fastutil.objects.Object2ObjectMap<?, ?> textureMap, java.util.Set<String> textureOverrides,
-                                          boolean shadow, CallbackInfoReturnable<Map<PatchShaderType, String>> cir) {
+    private static void xray$faintOpacity(CallbackInfoReturnable<Map<PatchShaderType, String>> cir,
+                                          @Local(argsOnly = true, ordinal = 0) String name,
+                                          @Local(argsOnly = true, ordinal = 0) boolean shadow) {
         if (!IrisCompat.opacityPatch()) return;
         Map<PatchShaderType, String> result = cir.getReturnValue();
         if (result == null || result.get(PatchShaderType.GEOMETRY) != null || result.get(PatchShaderType.TESS_EVAL) != null) return;

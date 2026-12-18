@@ -49,12 +49,27 @@ public abstract class SectionCompilerMixin {
         SectionBufferBuilderPack buffers, ChunkSectionLayer layer);
     //?}
 
-    // Forge 26.x meshes through its ModelData overload; the vanilla one only delegates to it.
+    // Early Forge 67 uses a ModelData overload. Forge 67.0.6 and 68 use the vanilla call again.
     //? if forge {
     /^private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;JLnet/minecraftforge/client/model/data/ModelData;)V";
     ^///?} else
     private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V";
 
+    //? if forge && >=26.4 {
+    /^@org.spongepowered.asm.mixin.injection.Group(name = "xrayBlockMesh", min = 1, max = 1)
+    @WrapOperation(method = COMPILE, require = 0, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V"))
+    private void xray$vanillaMesh(ModelBlockRenderer renderer, BlockQuadOutput output, float x, float y, float z,
+            BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed,
+            Operation<Void> original, @Local Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers,
+            @Local(argsOnly = true) SectionBufferBuilderPack builders) {
+        BlockQuadOutput wrapped = xray$wrapOutput(output, level, pos, state, startedLayers, builders);
+        if (wrapped != null) original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed);
+    }
+
+    @org.spongepowered.asm.mixin.injection.Group(name = "xrayBlockMesh", min = 1, max = 1)
+    @WrapOperation(method = COMPILE, require = 0, at = @At(value = "INVOKE", target = TESSELATE))
+    ^///?} else
     @WrapOperation(method = COMPILE, at = @At(value = "INVOKE", target = TESSELATE))
     private void xray$tesselate(ModelBlockRenderer renderer, BlockQuadOutput output, float x, float y, float z,
             BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed,
@@ -72,6 +87,14 @@ public abstract class SectionCompilerMixin {
             @Local Map<ChunkSectionLayer, BufferBuilder> startedLayers,
             //?}
             @Local(argsOnly = true) SectionBufferBuilderPack builders) {
+        //? if forge && >=26.4 {
+        /^BlockQuadOutput result = xray$wrapOutput(output, level, pos, state, startedLayers, builders);
+        if (result != null) original.call(renderer, result, x, y, z, level, pos, state, model, seed, modelData);
+    }
+
+    private BlockQuadOutput xray$wrapOutput(BlockQuadOutput output, BlockAndTintGetter level, BlockPos pos,
+            BlockState state, Map<ChunkSectionLayer, SectionBufferBuilder> startedLayers, SectionBufferBuilderPack builders) {
+        ^///?}
         BlockQuadOutput wrapped;
         if (!XRayState.enabled()) {
             wrapped = output;
@@ -125,12 +148,18 @@ public abstract class SectionCompilerMixin {
                 //?}
             };
         } else {
+            //? if forge && >=26.4 {
+            /^return null;
+        }
+        return wrapped;
+        ^///?} else {
             return;
         }
         //? if forge {
         /^original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed, modelData);
         ^///?} else
         original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed);
+        //?}
     }
 }
 *///?} else if neoforge && >=1.21.11 {
