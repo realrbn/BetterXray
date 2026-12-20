@@ -19,7 +19,7 @@ enum CaveMode {
     }
 
     // Measure the whole gap so the floor and ceiling agree, even across section boundaries.
-    private static final int MAX_NETHER_GAP = 16;
+    static final int MAX_NETHER_GAP = 16;
     // Sodium copies this many rows above and below each 16-block section.
     static final int SLICE_MARGIN = 2;
 

@@ -7,21 +7,26 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** Finds open ledges under End islands. One cache per section compile, never shared across workers. */
-final class EndExposure {
+/** Finds ledges open to the End void or a tall Nether cavern. One cache per section compile, never shared across workers. */
+final class CaveExposure {
     // Count horizontal steps, so a tall open cliff is treated the same at its top and bottom.
     private static final int EDGE_DISTANCE = 16;
     private final Long2ObjectOpenHashMap<Gap> columns = new Long2ObjectOpenHashMap<>();
     private final ArrayDeque<Gap> queue = new ArrayDeque<>();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private int search;
+    private final boolean nether;
+
+    CaveExposure(CaveMode mode) {
+        nether = mode == CaveMode.NETHER;
+    }
 
     /** A continuous vertical opening. Stacked rooms in one column have separate neighbors. */
     private static final class Gap {
         final int x, z, bottom, top;
         final Gap next;
         final ArrayList<Gap> neighbors = new ArrayList<>(4);
-        boolean expanded, hasExit, unbounded;
+        boolean expanded, hasExit, outside;
         int visited;
         Boolean exposed;
 
@@ -38,7 +43,7 @@ final class EndExposure {
         LevelChunk chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk == null) return true;
         Gap start = gap(chunk, pos.getX(), pos.getY(), pos.getZ());
-        if (start == null || start.unbounded) return true;
+        if (start == null || start.outside) return true;
         if (start.exposed == null) start.exposed = reachesOutside(world, start);
         return start.exposed;
     }
@@ -75,7 +80,7 @@ final class EndExposure {
         for (int y = from.bottom; y <= from.top; y++) {
             Gap other = gap(chunk, x, y, z);
             if (other == null) continue;
-            if (other.unbounded) return true;
+            if (other.outside) return true;
             from.neighbors.add(other);
             y = other.top;
         }
@@ -92,7 +97,8 @@ final class EndExposure {
         while (open(chunk, x, bottom - 1, z)) bottom--;
         while (open(chunk, x, top + 1, z)) top++;
         Gap result = new Gap(x, z, bottom, top, first);
-        result.unbounded = chunk.isOutsideBuildHeight(probe.set(x, bottom - 1, z))
+        result.outside = (nether && top - bottom + 1 > CaveMode.MAX_NETHER_GAP)
+            || chunk.isOutsideBuildHeight(probe.set(x, bottom - 1, z))
             || chunk.isOutsideBuildHeight(probe.set(x, top + 1, z));
         columns.put(key, result);
         return result;

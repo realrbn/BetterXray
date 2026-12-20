@@ -228,7 +228,7 @@ public final class XRayState {
     private static final class CaveMemo {
         boolean active;
         CaveMode mode;
-        EndExposure endExposure;
+        CaveExposure exposure;
         LongOpenHashSet pocket;
         Object level;
         /** Packed position to 2 (cave space) or 1 (not); absent cells read as 0. */
@@ -251,7 +251,7 @@ public final class XRayState {
         CaveMemo memo = CAVE_MEMO.get();
         memo.active = false;
         memo.pocket = null;
-        memo.endExposure = null;
+        memo.exposure = null;
         memo.level = null;
         memo.space.clear();
     }
@@ -263,10 +263,10 @@ public final class XRayState {
     *///?}
         CaveMemo memo = CAVE_MEMO.get();
         if (!memo.active) return !CavePocket.contains(pos) && caveSpace(level, pos, maxY, reachTop)
-            && !exposedEndFace(caveMode, pos, null);
+            && !exposedFace(caveMode, pos, null);
         if (memo.level != level) {
             memo.space.clear();
-            memo.endExposure = null;
+            memo.exposure = null;
             memo.level = level;
         }
         long key = pos.asLong();
@@ -274,19 +274,19 @@ public final class XRayState {
         if (known != 0) return known == 2;
         boolean cave = !memo.pocket.contains(key)
             && caveSpace(level, pos, level.getBlockState(pos), maxY, reachTop, memo.mode)
-            && !exposedEndFace(memo.mode, pos, memo);
+            && !exposedFace(memo.mode, pos, memo);
         memo.space.put(key, cave ? (byte)2 : (byte)1);
         return cave;
     }
 
     // Hide exterior faces without cutting the player's chamber into pieces at an open ledge.
-    private static boolean exposedEndFace(CaveMode mode, BlockPos pos, CaveMemo memo) {
-        if (mode != CaveMode.END && mode != CaveMode.END_WITH_SKY) return false;
+    private static boolean exposedFace(CaveMode mode, BlockPos pos, CaveMemo memo) {
+        if (mode != CaveMode.NETHER && mode != CaveMode.END && mode != CaveMode.END_WITH_SKY) return false;
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null || CaveMode.forLevel(world) != mode) return true;
-        if (memo == null) return new EndExposure().exposed(world, pos);
-        if (memo.endExposure == null) memo.endExposure = new EndExposure();
-        return memo.endExposure.exposed(world, pos);
+        if (memo == null) return new CaveExposure(mode).exposed(world, pos);
+        if (memo.exposure == null) memo.exposure = new CaveExposure(mode);
+        return memo.exposure.exposed(world, pos);
     }
 
     /**

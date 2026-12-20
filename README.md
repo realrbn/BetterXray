@@ -116,7 +116,8 @@ shows the walls of underground water and lava pools.
 - In the **Overworld**, Cave-Find looks for space without sky light and dim entrances under a solid
   roof. It skips the floor of oceans and lakes under the open sky.
 - In the **Nether**, Cave-Find looks for a solid floor and ceiling with up to 16 blocks of space
-  between them. This excludes large open caverns. Low overhangs can still count.
+  between them. It also skips gaps that open into a taller cavern within 16 horizontal steps,
+  so fossils and low overhangs in open areas follow the terrain opacity.
 - In the **End**, Cave-Find checks for a floor and ceiling at any height so you can fly between
   low ledges and high vaults within the same cave. It skips exposed ledges that open to the void
   or sky within 16 horizontal steps, even under dark overhangs.
