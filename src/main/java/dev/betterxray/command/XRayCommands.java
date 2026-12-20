@@ -186,7 +186,6 @@ public final class XRayCommands {
     }
 
 
-    /** Cave-Find needs sky light: refused in the Nether and the End (XRayState.caveFindAvailable). */
     private static int setCaveFind(boolean value) {
         Component blocked = Switches.caveFindBlocked();
         return blocked != null ? fail(blocked) : setSwitch(value, Switches::setCaveFind);

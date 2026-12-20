@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The player's own dark space. Published sets are immutable for the lifetime of every mesh task. */
+/** The player's own chamber. Published sets are immutable for the lifetime of every mesh task. */
 public final class CavePocket {
     private static final int REFRESH_TICKS = 5;
     private static final int RECENTER = 16;
@@ -98,9 +98,7 @@ public final class CavePocket {
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk == null) return CaveRegion.SOLID;
         BlockState state = chunk.getBlockState(pos);
-        // Use the same roof check as cave faces, up to the top of the section above.
-        int top = (pos.getY() & ~15) + 31;
-        if (!XRayState.caveSpace(level, pos, state, top, top)) return CaveRegion.SOLID;
+        if (!XRayState.caveSpace(level, pos, state)) return CaveRegion.SOLID;
         return state.isAir() || state.getCollisionShape(level, pos).isEmpty()
             ? CaveRegion.PASSABLE : CaveRegion.EDGE;
     }

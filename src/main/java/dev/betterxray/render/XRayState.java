@@ -4,6 +4,8 @@ import dev.betterxray.config.BlockSelection;
 import dev.betterxray.XRayClient;
 import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -35,17 +37,11 @@ public final class XRayState {
     private static volatile boolean supported = true;
     private static volatile boolean faintUnsupported;
     private static volatile boolean faintEncoded;
-    /**
-     * Cave-Find works in the current dimension: not in the Nether and the End (no caves to tell apart
-     * from other open space) nor in dimensions without sky light. Off there, the published snapshot
-     * has Cave-Find off (XRayRenderController.tick republishes on a dimension change).
-     */
-    private static volatile boolean caveFindDimension = true;
-    public static boolean caveFindAvailable() { return caveFindDimension; }
-    /** True when the value changed. */
-    public static boolean setCaveFindDimension(boolean value) {
-        if (caveFindDimension == value) return false;
-        caveFindDimension = value;
+    private static volatile CaveMode caveMode = CaveMode.SKY;
+    public static boolean caveFindAvailable() { return caveMode != CaveMode.DISABLED; }
+    static boolean setCaveMode(CaveMode mode) {
+        if (caveMode == mode) return false;
+        caveMode = mode;
         return true;
     }
     public static Snapshot get() { return view.snapshot(); }
@@ -204,7 +200,7 @@ public final class XRayState {
      * Cave-Find: {@code face} of the block at {@code pos} borders cave space ({@link #caveSpace}) that
      * is not the player's own air space ({@link CavePocket}). Such faces stay opaque and fully lit
      * while the rest of the unselected terrain follows the X-Ray opacity. Meshing threads only;
-     * reads the section copy (the meshed section and its neighbors, never further).
+     * column scans beyond the section copy use the loaded client world.
      */
     //? if >=26.1 {
     public static boolean caveFace(BlockAndLightGetter level, BlockPos pos, Direction face) {
@@ -217,7 +213,7 @@ public final class XRayState {
         // Scans end at the top of the section above the meshed one (vanilla's section copy ends there).
         int maxY = sectionTop + 16;
         // Sodium's copy only reaches 2 blocks past the meshed section and reads as dark air beyond.
-        int reachTop = sectionTop + 2;
+        int reachTop = sectionTop + CaveMode.SLICE_MARGIN;
         return cachedCaveSpace(level, neighbor, maxY, reachTop);
     }
 
@@ -231,6 +227,8 @@ public final class XRayState {
      */
     private static final class CaveMemo {
         boolean active;
+        CaveMode mode;
+        EndExposure endExposure;
         LongOpenHashSet pocket;
         Object level;
         /** Packed position to 2 (cave space) or 1 (not); absent cells read as 0. */
@@ -244,6 +242,7 @@ public final class XRayState {
         memo.space.clear();
         memo.level = null;
         memo.pocket = CavePocket.snapshot();
+        memo.mode = caveMode;
         memo.active = true;
     }
 
@@ -252,6 +251,7 @@ public final class XRayState {
         CaveMemo memo = CAVE_MEMO.get();
         memo.active = false;
         memo.pocket = null;
+        memo.endExposure = null;
         memo.level = null;
         memo.space.clear();
     }
@@ -262,17 +262,31 @@ public final class XRayState {
     /*private static boolean cachedCaveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
         CaveMemo memo = CAVE_MEMO.get();
-        if (!memo.active) return !CavePocket.contains(pos) && caveSpace(level, pos, maxY, reachTop);
+        if (!memo.active) return !CavePocket.contains(pos) && caveSpace(level, pos, maxY, reachTop)
+            && !exposedEndFace(caveMode, pos, null);
         if (memo.level != level) {
             memo.space.clear();
+            memo.endExposure = null;
             memo.level = level;
         }
         long key = pos.asLong();
         byte known = memo.space.get(key);
         if (known != 0) return known == 2;
-        boolean cave = !memo.pocket.contains(key) && caveSpace(level, pos, maxY, reachTop);
+        boolean cave = !memo.pocket.contains(key)
+            && caveSpace(level, pos, level.getBlockState(pos), maxY, reachTop, memo.mode)
+            && !exposedEndFace(memo.mode, pos, memo);
         memo.space.put(key, cave ? (byte)2 : (byte)1);
         return cave;
+    }
+
+    // Hide exterior faces without cutting the player's chamber into pieces at an open ledge.
+    private static boolean exposedEndFace(CaveMode mode, BlockPos pos, CaveMemo memo) {
+        if (mode != CaveMode.END && mode != CaveMode.END_WITH_SKY) return false;
+        ClientLevel world = Minecraft.getInstance().level;
+        if (world == null || CaveMode.forLevel(world) != mode) return true;
+        if (memo == null) return new EndExposure().exposed(world, pos);
+        if (memo.endExposure == null) memo.endExposure = new EndExposure();
+        return memo.endExposure.exposed(world, pos);
     }
 
     /**
@@ -281,25 +295,31 @@ public final class XRayState {
      * them still count) and it is dark: no sky light, or a little sky light under a solid roof.
      * Fluids additionally need a roof or dark air above them within reach, so the floor of deep
      * oceans and lakes under the open sky is no cave while underground lakes and lava pools are.
-     * Dimensions without sky light (Nether, End) count all open space as underground. Upward scans
-     * stop at {@code maxY}; above {@code reachTop} they read the client level instead of {@code level}.
+     * The Nether and End require a floor and ceiling. Only the Nether limits the gap height.
      */
     //? if >=26.1 {
     public static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, int maxY, int reachTop) {
     //?} else {
     /*public static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
-        return caveSpace(level, pos, level.getBlockState(pos), maxY, reachTop);
+        return caveSpace(level, pos, level.getBlockState(pos), maxY, reachTop, caveMode);
+    }
+
+    static boolean caveSpace(ClientLevel level, BlockPos pos, BlockState state) {
+        int top = (pos.getY() & ~15) + 31;
+        return caveSpace(level, pos, state, top, top, caveMode);
     }
 
     //? if >=26.1 {
-    static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, BlockState state, int maxY, int reachTop) {
+    private static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, BlockState state, int maxY, int reachTop, CaveMode mode) {
     //?} else {
-    /*static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, BlockState state, int maxY, int reachTop) {
+    /*private static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, BlockState state, int maxY, int reachTop, CaveMode mode) {
     *///?}
-        if (!openForCave(level, pos, state)) return false;
+        if (mode == CaveMode.DISABLED || !openForCave(level, pos, state)) return false;
+        if (mode == CaveMode.NETHER || mode == CaveMode.END) return mode.enclosed(level, pos, reachTop);
         int sky = level.getBrightness(LightLayer.SKY, pos);
         if (sky > CAVE_SKY_LIGHT) return false;
+        if (mode == CaveMode.END_WITH_SKY) return mode.enclosed(level, pos, reachTop);
         if (sky == 0 && state.getFluidState().isEmpty()) return true;
         return covered(level, pos, maxY, reachTop);
     }
@@ -334,7 +354,7 @@ public final class XRayState {
             if (!fluid && sky == 0) return true;
         }
         if (maxY <= reachTop) return false;
-        net.minecraft.world.level.Level live = net.minecraft.client.Minecraft.getInstance().level;
+        ClientLevel live = Minecraft.getInstance().level;
         if (live == null) return false;
         try {
             for (int y = Math.max(pos.getY(), reachTop) + 1; y <= maxY; y++) {
@@ -371,7 +391,7 @@ public final class XRayState {
         config.sanitize();
         Set<Block> blocks = BlockSelection.resolve(config.getActiveVisibleBlocks(),
             id -> XRayClient.LOGGER.warn("[XRay] Ignoring unknown block ID: {}", id));
-        Snapshot snapshot = new Snapshot(config.enabled, config.caveFind && caveFindDimension, config.terrainOpacity,
+        Snapshot snapshot = new Snapshot(config.enabled, config.caveFind && caveFindAvailable(), config.terrainOpacity,
             config.showWater, config.showLava, Set.copyOf(blocks),
             config.wireframe, config.wireframeOpacity);
         synchronized (XRayState.class) { view = derive(snapshot); }

@@ -109,17 +109,22 @@ world and update automatically after joining a world or a `/reload`.
 ### Cave-Find
 
 Every block face that borders cave space stays solid and fully lit, so caves show up as hollow
-shapes; all other terrain follows the X-Ray opacity (set it to 0 % to see only the caves). Cave space
-is dark open space: air, but also glow lichen, plants, vines, dripstone, carpets, snow layers, rails
-and torches (walls covered by them still show), as well as underground water and lava pools. Space
-without sky light always counts; dim cave entrances count where a solid roof is above them. The floor
-of oceans and lakes under the open sky does not count.
+shapes. All other terrain follows the X-Ray opacity (set it to 0 % to see only the caves). Cave-Find
+sees through glow lichen, plants, vines, dripstone, carpets, snow layers, rails and torches. It also
+shows the walls of underground water and lava pools.
+
+- In the **Overworld**, Cave-Find looks for space without sky light and dim entrances under a solid
+  roof. It skips the floor of oceans and lakes under the open sky.
+- In the **Nether**, Cave-Find looks for a solid floor and ceiling with up to 16 blocks of space
+  between them. This excludes large open caverns. Low overhangs can still count.
+- In the **End**, Cave-Find checks for a floor and ceiling at any height so you can fly between
+  low ledges and high vaults within the same cave. It skips exposed ledges that open to the void
+  or sky within 16 horizontal steps, even under dark overhangs.
 
 When you enter a cave, its walls, floor and ceiling use the X-Ray opacity. At 0 % they disappear.
 Separate caves stay visible. A narrow passage that widens on both sides marks the start of another
 chamber. Broad openings can join chambers, and very large cave networks have a search limit.
 Cave-Find on its own shows only caves. Turn X-Ray on as well to see your preset blocks too.
-Cave-Find is unavailable in the Nether and the End.
 
 ### Wireframe
 

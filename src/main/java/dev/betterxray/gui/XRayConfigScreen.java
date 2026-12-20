@@ -191,7 +191,7 @@ public final class XRayConfigScreen extends Screen {
             c.caveFind = !c.caveFind; b.setMessage(state("option.betterxray.cave_find", c.caveFind));
         }).tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find"))).build();
         if (!XRayState.caveFindAvailable()) {
-            // Nether, End: no sky light, so every open space would be a cave. The setting is kept for other dimensions.
+            // Keep the setting when visiting an unsupported custom dimension.
             caveFind.active = false;
             caveFind.setMessage(state("option.betterxray.cave_find", false));
             caveFind.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find_dimension")));
