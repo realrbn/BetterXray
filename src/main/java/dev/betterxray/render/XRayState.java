@@ -289,7 +289,14 @@ public final class XRayState {
     //?} else {
     /*public static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, int maxY, int reachTop) {
     *///?}
-        BlockState state = level.getBlockState(pos);
+        return caveSpace(level, pos, level.getBlockState(pos), maxY, reachTop);
+    }
+
+    //? if >=26.1 {
+    static boolean caveSpace(BlockAndLightGetter level, BlockPos pos, BlockState state, int maxY, int reachTop) {
+    //?} else {
+    /*static boolean caveSpace(BlockAndTintGetter level, BlockPos pos, BlockState state, int maxY, int reachTop) {
+    *///?}
         if (!openForCave(level, pos, state)) return false;
         int sky = level.getBrightness(LightLayer.SKY, pos);
         if (sky > CAVE_SKY_LIGHT) return false;

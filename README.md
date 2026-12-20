@@ -113,9 +113,13 @@ shapes; all other terrain follows the X-Ray opacity (set it to 0 % to see only t
 is dark open space: air, but also glow lichen, plants, vines, dripstone, carpets, snow layers, rails
 and torches (walls covered by them still show), as well as underground water and lava pools. Space
 without sky light always counts; dim cave entrances count where a solid roof is above them. The floor
-of oceans and lakes under the open sky does not count. The cave you are standing in is not marked,
-so its walls do not hide the caves behind them. Cave-Find on its own shows only caves; turn X-Ray on
-as well to see your preset blocks too. In the Nether and the End every air pocket counts as a cave.
+of oceans and lakes under the open sky does not count.
+
+When you enter a cave, its walls, floor and ceiling use the X-Ray opacity. At 0 % they disappear.
+Separate caves stay visible. A narrow passage that widens on both sides marks the start of another
+chamber. Broad openings can join chambers, and very large cave networks have a search limit.
+Cave-Find on its own shows only caves. Turn X-Ray on as well to see your preset blocks too.
+Cave-Find is unavailable in the Nether and the End.
 
 ### Wireframe
 

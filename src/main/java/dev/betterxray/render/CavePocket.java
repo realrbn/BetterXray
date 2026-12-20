@@ -5,20 +5,18 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The player's own dark space. Published sets are immutable for the lifetime of every mesh task. */
 public final class CavePocket {
     private static final int REFRESH_TICKS = 5;
-    private static final int MIN_INTERVAL_TICKS = 3;
+    private static final int RECENTER = 16;
     private static final int MAX_DIRTY_SECTIONS = 512;
     private static final LongOpenHashSet EMPTY = new LongOpenHashSet();
     private static volatile LongOpenHashSet pocket = EMPTY;
     private static BlockPos anchor;
-    private static long lastEye = Long.MIN_VALUE;
+    private static CaveRegion search;
     private static ClientLevel lastLevel;
     private static int ticks;
 
@@ -37,43 +35,80 @@ public final class CavePocket {
         if (level == null || client.player == null || !XRayState.caveFind()) {
             pocket = EMPTY;
             anchor = null;
-            lastEye = Long.MIN_VALUE;
+            search = null;
             lastLevel = null;
             ticks = 0;
             return;
         }
-        BlockPos eye = BlockPos.containing(client.player.getEyePosition());
-        boolean sameLevel = level == lastLevel;
-        boolean moved = eye.asLong() != lastEye;
-        if (!fullRebuild && sameLevel && ++ticks < (moved ? MIN_INTERVAL_TICKS : REFRESH_TICKS)) return;
-        ticks = 0;
-        lastEye = eye.asLong();
-        lastLevel = level;
+        if (level != lastLevel) {
+            lastLevel = level;
+            pocket = EMPTY;
+            search = null;
+            anchor = null;
+            XRayRenderController.requestRebuild();
+            fullRebuild = true;
+        }
 
-        LongOpenHashSet previous = sameLevel ? pocket : EMPTY;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        CaveRegion.Cells cells = key -> {
-            pos.set(key);
-            if (level.isOutsideBuildHeight(pos)) return CaveRegion.SOLID;
-            BlockState state = level.getBlockState(pos);
-            if (!XRayState.openForCave(level, pos, state)
-                || level.getBrightness(LightLayer.SKY, pos) > XRayState.CAVE_SKY_LIGHT) return CaveRegion.SOLID;
-            return state.isAir() || !state.getFluidState().isEmpty() || state.getCollisionShape(level, pos).isEmpty()
-                ? CaveRegion.PASSABLE : CaveRegion.EDGE;
-        };
-        CaveRegion region = CaveRegion.update(cells, eye, sameLevel ? anchor : null, previous);
-        anchor = region.anchor();
-        LongOpenHashSet next = region.space();
-        if (next.equals(previous) && sameLevel) return;
+        BlockPos eye = BlockPos.containing(client.player.getEyePosition());
+        if (cell(level, eye) != CaveRegion.PASSABLE) {
+            eye = eye.below();
+            if (cell(level, eye) != CaveRegion.PASSABLE) {
+                anchor = null;
+                publish(client, EMPTY, fullRebuild);
+                return;
+            }
+        }
+        if (search == null) {
+            boolean inside = contains(eye);
+            if (inside && !fullRebuild && ++ticks < REFRESH_TICKS) return;
+            // Keep the origin stable in vast caves where the safety limit can cut off the search.
+            boolean reuse = inside && anchor != null && anchor.distSqr(eye) < RECENTER * RECENTER
+                && cell(level, anchor) == CaveRegion.PASSABLE;
+            start(level, reuse ? anchor : eye);
+        } else if (!contains(eye) && !search.space.contains(eye.asLong())) {
+            // The player entered another chamber while the previous search was running.
+            start(level, eye);
+        }
+        if (!search.advance()) return;
+        if (!search.space.contains(eye.asLong())) {
+            // A new wall split the room between the anchor and the player.
+            start(level, eye);
+            return;
+        }
+        publish(client, search.space, fullRebuild);
+    }
+
+    private static void publish(Minecraft client, LongOpenHashSet next, boolean fullRebuild) {
+        search = null;
+        ticks = 0;
+        LongOpenHashSet previous = pocket;
+        if (next.equals(previous)) return;
         pocket = next;
-        if (!sameLevel) XRayRenderController.requestRebuild();
-        else if (!fullRebuild) markChanged(client, level, previous, next);
+        if (!fullRebuild) markChanged(client, previous, next);
+    }
+
+    private static void start(ClientLevel level, BlockPos origin) {
+        anchor = origin;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        search = new CaveRegion(key -> cell(level, pos.set(key)), origin);
+    }
+
+    private static byte cell(ClientLevel level, BlockPos pos) {
+        if (level.isOutsideBuildHeight(pos)) return CaveRegion.SOLID;
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return CaveRegion.SOLID;
+        BlockState state = chunk.getBlockState(pos);
+        // Use the same roof check as cave faces, up to the top of the section above.
+        int top = (pos.getY() & ~15) + 31;
+        if (!XRayState.caveSpace(level, pos, state, top, top)) return CaveRegion.SOLID;
+        return state.isAir() || state.getCollisionShape(level, pos).isEmpty()
+            ? CaveRegion.PASSABLE : CaveRegion.EDGE;
     }
 
     /** Rebuilds the sections holding faces toward cells that joined or left the pocket. */
-    private static void markChanged(Minecraft client, ClientLevel level, LongOpenHashSet previous, LongOpenHashSet next) {
+    private static void markChanged(Minecraft client, LongOpenHashSet previous, LongOpenHashSet next) {
         LongOpenHashSet sections = new LongOpenHashSet();
-        if (!collect(level, previous, next, sections) || !collect(level, next, previous, sections)) {
+        if (!collect(previous, next, sections) || !collect(next, previous, sections)) {
             XRayRenderController.requestRebuild();
             return;
         }
@@ -88,21 +123,20 @@ public final class CavePocket {
         }
     }
 
-    /**
-     * Sections of the non-air neighbors (the blocks with faces toward the cell) of every cell in
-     * {@code a} but not in {@code b}; false when too many. Changes in open air touch no section.
-     */
-    private static boolean collect(ClientLevel level, LongOpenHashSet a, LongOpenHashSet b, LongOpenHashSet sections) {
-        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+    /** Include adjacent sections only at their shared face, without six world reads per changed cell. */
+    private static boolean collect(LongOpenHashSet a, LongOpenHashSet b, LongOpenHashSet sections) {
         for (LongIterator it = a.iterator(); it.hasNext(); ) {
             long pos = it.nextLong();
             if (b.contains(pos)) continue;
-            for (Direction direction : Direction.values()) {
-                neighbor.set(BlockPos.offset(pos, direction));
-                if (level.getBlockState(neighbor).isAir()) continue;
-                sections.add(SectionPos.asLong(SectionPos.blockToSectionCoord(neighbor.getX()),
-                    SectionPos.blockToSectionCoord(neighbor.getY()), SectionPos.blockToSectionCoord(neighbor.getZ())));
-            }
+            int x = BlockPos.getX(pos), y = BlockPos.getY(pos), z = BlockPos.getZ(pos);
+            int sx = x >> 4, sy = y >> 4, sz = z >> 4;
+            sections.add(SectionPos.asLong(sx, sy, sz));
+            if ((x & 15) == 0) sections.add(SectionPos.asLong(sx - 1, sy, sz));
+            if ((x & 15) == 15) sections.add(SectionPos.asLong(sx + 1, sy, sz));
+            if ((y & 15) == 0) sections.add(SectionPos.asLong(sx, sy - 1, sz));
+            if ((y & 15) == 15) sections.add(SectionPos.asLong(sx, sy + 1, sz));
+            if ((z & 15) == 0) sections.add(SectionPos.asLong(sx, sy, sz - 1));
+            if ((z & 15) == 15) sections.add(SectionPos.asLong(sx, sy, sz + 1));
             if (sections.size() > MAX_DIRTY_SECTIONS) return false;
         }
         return true;
