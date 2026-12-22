@@ -27,6 +27,7 @@ public abstract class HighlightRenderMixin {
     private void betterxray$highlight(LevelRenderState state, SubmitNodeCollector collector,
                                       boolean renderOutline, CallbackInfo ci) {
         try (var ignored = ((LevelRenderer)(Object)this).collectPerFrameRenderThreadGizmos()) {
+            dev.betterxray.render.SlimeChunkFinder.render(state.cameraRenderState.pos, state.cameraRenderState.cullFrustum);
             HighlightCache.render(state.cameraRenderState);
             dev.betterxray.render.StructureFinder.render(state.cameraRenderState);
         }
@@ -99,6 +100,7 @@ public abstract class HighlightRenderMixin {
                                       @Local Frustum frustum) {
         try (var ignored = ((LevelRenderer)(Object)this).collectPerFrameGizmos()) {
             var tracerStart = TracerOrigin.compute(camera.position(), projection, viewRotation);
+            dev.betterxray.render.SlimeChunkFinder.render(camera.position(), frustum);
             HighlightCache.render(camera.position(), frustum, tracerStart);
             dev.betterxray.render.StructureFinder.render(frustum, tracerStart);
         }

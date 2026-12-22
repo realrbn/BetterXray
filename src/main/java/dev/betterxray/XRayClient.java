@@ -113,6 +113,7 @@ public final class XRayClient {
     private static KeyMapping espTracersKey;
     /** Toggles Cave-Find. */
     private static KeyMapping caveFindKey;
+    private static KeyMapping slimeChunksKey;
     private static KeyMapping wireframeKey;
     private static boolean keyMappingsNeedSave;
     private static final java.util.List<KeyMapping> KEY_MAPPINGS = new java.util.ArrayList<>();
@@ -265,6 +266,7 @@ public final class XRayClient {
         espKey = registerKey("key.betterxray.esp", InputConstants.KEY_J, category);
         espTracersKey = registerKey("key.betterxray.esp_tracers", InputConstants.KEY_K, category);
         caveFindKey = registerKey("key.betterxray.cave_find", InputConstants.KEY_U, category);
+        slimeChunksKey = registerKey("key.betterxray.slime_chunks", InputConstants.UNKNOWN.getValue(), category);
         wireframeKey = registerKey("key.betterxray.wireframe", InputConstants.UNKNOWN.getValue(), category);
         //? if fabric && <1.21.11 {
         /*WorldRenderEvents.LAST.register(XRayClient::renderOverlays);
@@ -305,9 +307,15 @@ public final class XRayClient {
         while (espKey.consumeClick()) toggleEsp(client);
         while (espTracersKey.consumeClick()) toggleEspTracers(client);
         while (caveFindKey.consumeClick()) toggleCaveFind(client);
+        while (slimeChunksKey.consumeClick()) {
+            feedback(client, client.getSingleplayerServer() == null
+                ? Component.translatable("command.betterxray.help.slime_chunks")
+                : Switches.setSlimeChunks(!XRayConfigManager.get().slimeChunkFinderEnabled));
+        }
         while (wireframeKey != null && wireframeKey.consumeClick()) toggleWireframe(client);
         HighlightCache.tick(client);
         StructureFinder.tick(client);
+        SlimeChunkFinder.tick(client);
         XRayRenderController.tick(client);
         DebugHud.tick(client);
     }
@@ -430,6 +438,7 @@ public final class XRayClient {
     private static void renderOverlays(Camera camera, Frustum frustum, float partialTick, PoseStack.Pose pose,
                                        Matrix4f projection, Matrix4f viewRotation) {
         var eye = camera.getPosition();
+        SlimeChunkFinder.render(eye, frustum, pose);
         // The NO_DEPTH_TEST shard does not switch off a depth test that is still enabled.
         RenderSystem.disableDepthTest();
         try {

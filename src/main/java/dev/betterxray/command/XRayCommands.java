@@ -92,6 +92,9 @@ public final class XRayCommands {
                 return Component.translatable("option.betterxray.lava", onOff(value));
             }));
             root.then(toggle("fullbright", () -> config().fullbright, Switches::setFullbright));
+            root.then(literal("slimechunks").executes(c -> setSlimeChunks(!config().slimeChunkFinderEnabled))
+                .then(literal("on").executes(c -> setSlimeChunks(true)))
+                .then(literal("off").executes(c -> setSlimeChunks(false))));
             root.then(literal("cavefind").executes(c -> setCaveFind(!config().caveFind))
                 .then(literal("on").executes(c -> setCaveFind(true)))
                 .then(literal("off").executes(c -> setCaveFind(false))));
@@ -185,6 +188,12 @@ public final class XRayCommands {
         return 0;
     }
 
+
+    private static int setSlimeChunks(boolean value) {
+        if (Minecraft.getInstance().getSingleplayerServer() == null)
+            return fail(Component.translatable("command.betterxray.help.slime_chunks"));
+        return setSwitch(value, Switches::setSlimeChunks);
+    }
 
     private static int setCaveFind(boolean value) {
         Component blocked = Switches.caveFindBlocked();
@@ -512,6 +521,7 @@ public final class XRayCommands {
             Math.round(config.terrainOpacity * 100), onOff(config.showWater), onOff(config.showLava)));
         send(Component.translatable("command.betterxray.status.other", onOff(config.fullbright),
             onOff(config.caveFind), Component.translatable(config.hideMobs.key())));
+        send(Component.translatable("option.betterxray.slime_chunks", onOff(config.slimeChunkFinderEnabled)));
         send(Component.translatable("command.betterxray.status.wireframe",
             onOff(config.wireframe), Math.round(config.wireframeOpacity * 100)));
         send(Component.translatable("command.betterxray.status.highlight", onOff(config.highlightEnabled),
@@ -533,6 +543,7 @@ public final class XRayCommands {
         helpLine(c + " opacity <0-80>", "command.betterxray.help.opacity");
         helpLine(c + " wireframe [on | off | opacity <10-100>]", "command.betterxray.help.wireframe");
         helpLine(c + " water | lava | fullbright | cavefind [on|off]", "command.betterxray.help.switches");
+        helpLine(c + " slimechunks [on|off]", "command.betterxray.help.slime_chunks");
         helpLine(c + " hidemobs [off|walls|all]", "command.betterxray.help.hide_mobs");
         helpLine(c + " highlight [on|off | add | remove | list | clear | tracers | range]", "command.betterxray.help.highlight");
         helpLine(c + " esp [on|off | tracers | fullview | range]",

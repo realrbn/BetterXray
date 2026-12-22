@@ -6,7 +6,7 @@ keep their real models, textures and lighting. On top of that: Cave-Find, block 
 tracers, a Structure Finder, Mob/Player/Item ESP and Fullbright.
 
 Better X-Ray is client-only. It never sends anything to the server and works in singleplayer and
-on multiplayer servers (the Structure Finder is singleplayer-only, see below).
+on multiplayer servers (the Structure Finder and Slime Chunk Finder require singleplayer).
 
 ## Features
 
@@ -90,6 +90,7 @@ jar installed still starts, but the mod does nothing there.
 | H       |Toggle Highlight                    |
 | U       |Toggle Cave-Find                    |
 | Unbound |Toggle Highlight-Tracers            |
+| Unbound |Toggle Show Slime Chunks            |
 | Unbound |Toggle Wireframe                    |
 | Unbound |Add Looked-at-Block to X-ray Preset |
 | Unbound |Cycle X-ray Preset                  |
@@ -155,6 +156,15 @@ the highlight range (8 blocks up to the render distance).
 - The RGB sliders set the **global color**; the color square at the end of each row gives a block
   its own color. Tags can have their own color too; a block's own color wins.
 
+### Slime Chunk Finder (singleplayer)
+
+Enable **Show Slime Chunks** in the main Better X-Ray settings to see translucent green
+walls with gray edges around Overworld slime chunks, from the world floor to the build
+limit. Terrain hides the walls and edges until you expose them by digging or moving
+into view. It works independently of X-Ray. The finder uses the integrated server's seed
+and checks up to eight chunks in each direction, capped by render distance. It loads
+no additional chunks. The walls mark chunk boundaries, not spawning heights.
+
 ### Structure Finder (singleplayer)
 
 Draws a box around every selected structure in the loaded chunks, optionally with a tracer to its
@@ -213,6 +223,7 @@ as far as the client knows about them (the server's entity tracking range).
 | `/betterxray cavefind` | Toggle Cave-Find |
 | `/betterxray cavefind on` | Turn Cave-Find on |
 | `/betterxray cavefind off` | Turn Cave-Find off |
+| `/betterxray slimechunks [on\|off]` | Toggle slime chunk walls or explicitly enable or disable them (singleplayer only) |
 | `/betterxray wireframe` | Toggle Wireframe |
 | `/betterxray wireframe on` | Turn Wireframe on |
 | `/betterxray wireframe off` | Turn Wireframe off |

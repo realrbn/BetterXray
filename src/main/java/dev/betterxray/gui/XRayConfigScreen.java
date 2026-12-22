@@ -1,5 +1,6 @@
 package dev.betterxray.gui;
 
+import dev.betterxray.Switches;
 import dev.betterxray.compat.IrisCompat;
 import dev.betterxray.compat.Mc;
 import dev.betterxray.compat.RendererCompatibility;
@@ -319,6 +320,12 @@ public final class XRayConfigScreen extends Screen {
             .tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.import_preset"))).build();
         py = GuiLayout.row(right, py + m.rowGap, columnWidth, exportPreset, importPreset);
         panel.add(exportPreset); panel.add(importPreset);
+        var slime = Button.builder(state("option.betterxray.slime_chunks", c.slimeChunkFinderEnabled), b -> {
+            b.setMessage(Switches.setSlimeChunks(!c.slimeChunkFinderEnabled));
+        }).tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.slime_chunks"))).build();
+        slime.active = minecraft.getSingleplayerServer() != null;
+        py = GuiLayout.row(right, py + m.rowGap, columnWidth, slime);
+        panel.add(slime);
         if (shaderPatch != null) {
             py = GuiLayout.row(right, py + m.rowGap, columnWidth, shaderPatch);
             panel.add(shaderPatch);

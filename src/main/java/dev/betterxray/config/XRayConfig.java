@@ -67,6 +67,7 @@ public final class XRayConfig {
     /** Read only while migrating the 1.0.0–1.0.6 chunk-based highlight range. */
     public Integer highlightRangeChunks;
     public Set<String> highlightBlocks = new LinkedHashSet<>();
+    public boolean slimeChunkFinderEnabled = false;
     /** Structure Finder (singleplayer): boxes around the selected structures. */
     public boolean structureFinderEnabled = false;
     public boolean structureTracersEnabled = false;

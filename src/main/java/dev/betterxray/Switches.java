@@ -59,6 +59,12 @@ public final class Switches {
 
     // ---- saved switches ----
 
+    public static Component setSlimeChunks(boolean value) {
+        config().slimeChunkFinderEnabled = value;
+        XRayConfigManager.save();
+        return message("option.betterxray.slime_chunks", value);
+    }
+
     public static Component setFullbright(boolean value) {
         config().fullbright = value;
         XRayConfigManager.save();
