@@ -20,8 +20,19 @@ public abstract class CaveTaskMixin {
     //?} else
     /^private static final String COMPILE = "compile";^/
 
+    //? if >=1.21 {
     @Inject(method = COMPILE, at = @At("HEAD"))
-    private void xray$beginCave(CallbackInfoReturnable<?> cir) { XRayState.beginCompile(); }
+    private void xray$beginCave(CallbackInfoReturnable<?> cir,
+            @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.core.SectionPos section) {
+        XRayState.beginCompile(section);
+    }
+    //?} else {
+    /^@org.spongepowered.asm.mixin.injection.ModifyVariable(method = COMPILE, at = @At("STORE"), ordinal = 0)
+    private net.minecraft.core.BlockPos xray$origin(net.minecraft.core.BlockPos origin) {
+        XRayState.beginCompile(net.minecraft.core.SectionPos.of(origin));
+        return origin;
+    }
+    ^///?}
 
     @Inject(method = COMPILE, at = @At("RETURN"))
     private void xray$endCave(CallbackInfoReturnable<?> cir) { XRayState.endCompile(); }

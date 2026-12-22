@@ -54,9 +54,12 @@ public final class XRayConfig {
     public int highlightColor = 0xffff00ff;
     /** Per-block highlight colors, keyed by block registry ID; overrides {@link #highlightColor}. */
     public Map<String, Integer> highlightBlockColors = new LinkedHashMap<>();
+    public static final int XRAY_STEP_BLOCKS = 16;
+    /** Horizontal terrain radius in blocks, zero follows render distance. */
+    public int xrayRangeBlocks = 0;
     /** Smallest selectable highlight/ESP range and slider step, in blocks. */
     public static final int RANGE_STEP_BLOCKS = 8;
-    /** Largest finite ESP range; 32 chunks, the maximum Minecraft render distance. */
+    /** Largest finite ESP and terrain range in blocks. */
     public static final int MAX_RANGE_BLOCKS = 512;
 
     /** Highlight and tracer range in blocks around the camera; zero follows the render distance. */
@@ -358,6 +361,8 @@ public final class XRayConfig {
             highlightRangeChunks = null;
         }
         if (playerEspHealth == null) playerEspHealth = HealthDisplay.BAR;
+        xrayRangeBlocks = xrayRangeBlocks <= 0 ? 0 : XRAY_STEP_BLOCKS *
+            Mc.clamp(Math.round(xrayRangeBlocks / (float)XRAY_STEP_BLOCKS), 1, MAX_RANGE_BLOCKS / XRAY_STEP_BLOCKS);
         highlightRangeBlocks = sanitizeRange(highlightRangeBlocks);
         mobEspRangeBlocks = sanitizeRange(mobEspRangeBlocks);
         if (!Float.isFinite(terrainOpacity)) terrainOpacity = 0.15f;

@@ -99,15 +99,17 @@ public final class XRayState {
                 b.wireframe(), b.wireframeOpacity()));
     }
     /** True while the X-Ray view is meshed: X-Ray, Cave-Find or both are on. */
-    public static boolean enabled() { return view.enabled(); }
-    public static boolean caveFind() { return view.caveFind(); }
+    public static boolean enabled() { return view.enabled() && inRange(); }
+    /** A limited window leaves normal translucent sections outside it that still need sorting. */
+    public static boolean skipResorts() { return view.enabled() && !TerrainRange.limited(); }
+    public static boolean caveFind() { return view.caveFind() && inRange(); }
     /**
      * Block of the active preset while the X-Ray switch is on. Cave-Find alone only shows caves:
      * preset blocks are then ordinary terrain (a cave wall, faint or hidden like the rest).
      */
     public static boolean selected(BlockState state) {
         View v = view;
-        return v.selecting() && v.snapshot().selected(state);
+        return v.selecting() && inRange() && v.snapshot().selected(state);
     }
     /**
      * Selected blocks keep the faces the renderer would cull (ores enclosed in stone stay complete),
@@ -122,7 +124,7 @@ public final class XRayState {
     /** Lowest directional brightness of Cave-Find walls: more of their shade stays so their shape is readable. */
     public static final float CAVE_MIN_BRIGHTNESS = 0.5f;
     /** Opacity 0%: unselected terrain is not emitted at all instead of drawn fully transparent. */
-    public static boolean hideTerrain() { return view.hideTerrain(); }
+    public static boolean hideTerrain() { return view.hideTerrain() && inRange(); }
     /**
      * Faint terrain cannot be drawn: shader pack (IrisCompat) or, on 26.4 with vanilla meshing, an
      * unpatched terrain shader (TerrainShaderPatch). Indigo's and Sodium's terrain shaders (and Iris'
@@ -182,7 +184,7 @@ public final class XRayState {
     }
     public static boolean hideFluid(FluidState fluid) {
         View v = view;
-        return v.enabled() && ((fluid.is(FluidTags.WATER) && !v.snapshot().water()) || (fluid.is(FluidTags.LAVA) && !v.snapshot().lava()));
+        return v.enabled() && inRange() && ((fluid.is(FluidTags.WATER) && !v.snapshot().water()) || (fluid.is(FluidTags.LAVA) && !v.snapshot().lava()));
     }
     /** Faint block-entity model color: the terrain opacity (not the line opacity) applied to its alpha. */
     public static int alpha(int argb) {
@@ -220,13 +222,13 @@ public final class XRayState {
     /**
      * Cave-Find results of one section compile on this meshing thread: a cell is asked for by up to
      * six neighboring blocks (and again per quad), and fluids or dim cells scan their column upward.
-     * Only used between {@link #beginCompile()} and {@link #endCompile()} (vanilla and Indigo
+     * Only used between {@link #beginCompile(SectionPos)} and {@link #endCompile()} (vanilla and Indigo
      * SectionCompiler on 26.x: FluidOrderMixin; Sodium 0.8+: SodiumBlockMixin), where the world copy
      * and {@code maxY} stay the same; a different world copy also starts over. The player's own air
      * space is pinned for the whole task, including its fluids.
      */
     private static final class CaveMemo {
-        boolean active;
+        boolean active, outside;
         CaveMode mode;
         CaveExposure exposure;
         LongOpenHashSet pocket;
@@ -236,19 +238,35 @@ public final class XRayState {
     }
     private static final ThreadLocal<CaveMemo> CAVE_MEMO = ThreadLocal.withInitial(CaveMemo::new);
 
+    private static boolean inRange() {
+        return !TerrainRange.limited() || !CAVE_MEMO.get().outside;
+    }
+
+    public static boolean inRange(BlockPos pos) {
+        return TerrainRange.contains(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
     /** A section compile starts on this thread. */
+    public static void beginCompile(SectionPos section) {
+        beginCompile();
+        CAVE_MEMO.get().outside = !TerrainRange.contains(section.x(), section.z());
+    }
+
+    /** Scope a cave query with no terrain section (dimension checks). */
     public static void beginCompile() {
         CaveMemo memo = CAVE_MEMO.get();
         memo.space.clear();
         memo.level = null;
         memo.pocket = CavePocket.snapshot();
         memo.mode = caveMode;
+        memo.outside = false;
         memo.active = true;
     }
 
     /** The section compile on this thread ended; the world copy is not kept. */
     public static void endCompile() {
         CaveMemo memo = CAVE_MEMO.get();
+        memo.outside = false;
         memo.active = false;
         memo.pocket = null;
         memo.exposure = null;
@@ -389,6 +407,7 @@ public final class XRayState {
 
     public static void publish(XRayConfig config) {
         config.sanitize();
+        TerrainRange.configure(config.xrayRangeBlocks);
         Set<Block> blocks = BlockSelection.resolve(config.getActiveVisibleBlocks(),
             id -> XRayClient.LOGGER.warn("[XRay] Ignoring unknown block ID: {}", id));
         Snapshot snapshot = new Snapshot(config.enabled, config.caveFind && caveFindAvailable(), config.terrainOpacity,

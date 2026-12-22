@@ -147,6 +147,8 @@
   "label.betterxray.esp_tracer": "Tracer",
   "tooltip.betterxray.esp_group_tracer": "Zeichnet eine Linie von der Bildschirmmitte zu jedem Mob dieser Gruppe mit ESP, auch durch Wände und hinter dir. Mobs mit eigener Einstellung behalten diese.",
   "esp_group.betterxray.players": "Spieler",
+  "option.betterxray.xray_range": "X-Ray-Reichweite: %s",
+  "tooltip.betterxray.xray_range": "Horizontale Reichweite für X-Ray und Cave-Find in ganzen Chunks. Kleinere Werte können die Leistung verbessern.",
   "option.betterxray.range": "Highlight-Reichweite: %s",
   "option.betterxray.range_blocks": "%s Blöcke",
   "option.betterxray.range_render_distance": "Sichtweite (%s Blöcke)",

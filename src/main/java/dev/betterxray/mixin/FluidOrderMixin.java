@@ -46,7 +46,10 @@ public abstract class FluidOrderMixin {
 
     // One section compile: scope of the Cave-Find cache (XRayState.beginCompile).
     @Inject(method = COMPILE, at = @At("HEAD"))
-    private void xray$beginCompile(CallbackInfoReturnable<?> cir) { XRayState.beginCompile(); }
+    private void xray$beginCompile(CallbackInfoReturnable<?> cir,
+            @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.core.SectionPos section) {
+        XRayState.beginCompile(section);
+    }
 
     @Inject(method = COMPILE, at = @At("RETURN"))
     private void xray$endCompile(CallbackInfoReturnable<?> cir) { XRayState.endCompile(); }

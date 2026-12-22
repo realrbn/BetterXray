@@ -290,6 +290,10 @@ public final class XRayConfigScreen extends Screen {
         int left = 0;
         int right = twoColumns ? columnWidth + COLUMN_GAP : 0;
         int y = GuiLayout.row(left, 0, columnWidth, xray, fullbright) + m.rowGap;
+        var range = RangeSlider.xray();
+        range.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.xray_range")));
+        y = GuiLayout.row(left, y, columnWidth, range) + m.rowGap;
+        panel.add(range);
         y = GuiLayout.row(left, y, columnWidth, caveFind, hideMobs) + m.rowGap;
         y = GuiLayout.row(left, y, columnWidth, wireframe, opacity) + m.rowGap;
         panel.add(wireframe);

@@ -13,6 +13,9 @@ on multiplayer servers (the Structure Finder is singleplayer-only, see below).
 - **X-Ray** – unselected terrain is rendered at an adjustable opacity (0–80 %, default 15 %);
   selected blocks stay fully visible and lit, even when completely enclosed. Water and lava can be
   hidden separately.
+- **X-Ray Range** limits X-Ray and Cave-Find horizontally in 16-block steps from 16 to 512 blocks.
+  The default follows Render Distance. Try 64 or 96 blocks to reduce terrain work. Whole chunks
+  switch gradually as you move. Highlight and ESP have their own range settings.
 - **Three presets** – independently named block lists with search by name or registry ID. A preset can be exported to and imported from the clipboard (Export/Import buttons) to share it.
 - **Block tags** – presets and the highlight list accept tags such as `#c:ores`, which also cover
   blocks of other mods.

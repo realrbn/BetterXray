@@ -16,7 +16,8 @@ public abstract class BlockEntityDispatcherMixin {
     @WrapMethod(method = "submit")
     private void xray$scope(BlockEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, Operation<Void> original) {
         var previous = BlockEntityContext.CURRENT.get();
-        BlockEntityContext.CURRENT.set(((BlockEntityStateAccessor)state).xray$state());
+        BlockEntityContext.CURRENT.set(dev.betterxray.render.XRayState.inRange(state.blockPos)
+            ? ((BlockEntityStateAccessor)state).xray$state() : null);
         try { original.call(state, pose, collector, camera); }
         finally {
             if (previous == null) BlockEntityContext.CURRENT.remove();

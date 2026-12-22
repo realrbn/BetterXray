@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 *///?}
 
 /**
- * No translucent resorts while the X-Ray view is on: sections built then have no sort state
+ * No translucent resorts while X-Ray covers the entire view: sections built then have no sort state
  * (TranslucentSortMixin), and with every section visible vanilla would otherwise schedule a resort
  * task for an eighth of them per frame of camera movement (1.21.11+; up to 15 nearby sections
  * before), each one cancelled right away. Sections built before X-Ray was switched on keep their
@@ -30,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class TranslucentResortMixin {
     @Inject(method = "scheduleTranslucentSectionResort", at = @At("HEAD"), cancellable = true)
     private void xray$noResort(Vec3 cameraPos, CallbackInfo ci) {
-        if (XRayState.enabled()) ci.cancel();
+        if (XRayState.skipResorts()) ci.cancel();
     }
 }
 //?} else if >=1.20.5 {
@@ -38,7 +38,7 @@ public abstract class TranslucentResortMixin {
 public abstract class TranslucentResortMixin {
     @Inject(method = "resortTransparency", at = @At("HEAD"), cancellable = true)
     private void xray$noResort(RenderType type, SectionRenderDispatcher dispatcher, CallbackInfoReturnable<Boolean> cir) {
-        if (XRayState.enabled()) cir.setReturnValue(false);
+        if (XRayState.skipResorts()) cir.setReturnValue(false);
     }
 }
 *///?} else {
@@ -46,7 +46,7 @@ public abstract class TranslucentResortMixin {
 public abstract class TranslucentResortMixin {
     @Inject(method = "resortTransparency", at = @At("HEAD"), cancellable = true)
     private void xray$noResort(RenderType type, ChunkRenderDispatcher dispatcher, CallbackInfoReturnable<Boolean> cir) {
-        if (XRayState.enabled()) cir.setReturnValue(false);
+        if (XRayState.skipResorts()) cir.setReturnValue(false);
     }
 }
 *///?}

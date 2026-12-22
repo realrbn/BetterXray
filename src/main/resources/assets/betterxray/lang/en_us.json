@@ -26,6 +26,8 @@
   "option.betterxray.highlight": "Enable Highlight: %s",
   "option.betterxray.tracers": "Enable Tracers: %s",
   "option.betterxray.color": "Global Color",
+  "option.betterxray.xray_range": "X-Ray Range: %s",
+  "tooltip.betterxray.xray_range": "Horizontal range for X-Ray and Cave-Find, rounded to whole chunks. Smaller values can improve performance.",
   "option.betterxray.range": "Highlight Range: %s",
   "option.betterxray.color.0": "Red: %s",
   "option.betterxray.color.1": "Green: %s",

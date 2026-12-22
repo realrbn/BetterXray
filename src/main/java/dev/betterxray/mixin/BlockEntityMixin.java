@@ -20,7 +20,7 @@ public abstract class BlockEntityMixin {
         target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer;render(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)V"))
     private static void xray$render(BlockEntityRenderer<BlockEntity> renderer, BlockEntity block, float delta, PoseStack pose,
                                     MultiBufferSource buffers, int light, int overlay) {
-        if (XRayState.enabled()) {
+        if (XRayState.enabled() && XRayState.inRange(block.getBlockPos())) {
             if (XRayState.selected(block.getBlockState())) light = Mc.FULL_BRIGHT;
             else if (XRayState.hideFaintModels()) return;
             else buffers = BlockEntityBuffers.faint(buffers);
