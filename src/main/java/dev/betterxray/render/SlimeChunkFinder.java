@@ -1,5 +1,6 @@
 package dev.betterxray.render;
 
+import dev.betterxray.compat.Mc;
 import dev.betterxray.config.XRayConfigManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,11 +41,7 @@ public final class SlimeChunkFinder {
         long seed = server.overworld().getSeed();
         int x = camera.getBlockX() >> 4, z = camera.getBlockZ() >> 4;
         int radius = Math.min(MAX_RADIUS, client.options.getEffectiveRenderDistance());
-        //? if >=1.21.2 {
-        int bottom = level.getMinY(), top = level.getMaxY() + 1;
-        //?} else {
-        /*int bottom = level.getMinBuildHeight(), top = level.getMaxBuildHeight();
-        *///?}
+        int bottom = Mc.minY(level), top = Mc.maxY(level) + 1;
         Region old = region;
         if (old != null && old.seed == seed && old.x == x && old.z == z && old.radius == radius
                 && old.bottom == bottom && old.top == top) return;

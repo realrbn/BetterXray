@@ -5,12 +5,10 @@ import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.StructureFinder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.util.List;
 import java.util.Locale;
-import static dev.betterxray.gui.Labels.state;
 
 /**
  * Structure Finder settings and structure picker. One row per structure set; a
@@ -18,8 +16,6 @@ import static dev.betterxray.gui.Labels.state;
  * outside singleplayer and the screen says why.
  */
 public final class StructureScreen extends Screen {
-    private static final int DONE_MAX_WIDTH = 200;
-
     private final Screen parent;
     private StructureList list;
     private String query = "";
@@ -32,7 +28,6 @@ public final class StructureScreen extends Screen {
         this.parent = parent;
     }
 
-
     @Override protected void init() {
         var config = XRayConfigManager.get();
         int contentWidth = GuiLayout.contentWidth(width, BlockSelectionScreen.LIST_MAX_WIDTH);
@@ -42,16 +37,14 @@ public final class StructureScreen extends Screen {
         int y = ListScreens.controlsTop(m, font);
         int footerY = ListScreens.footerY(m, height);
 
-        var finder = Button.builder(state("option.betterxray.structure_finder", config.structureFinderEnabled), b -> {
+        var finder = GuiLayout.stateButton("option.betterxray.structure_finder", () -> config.structureFinderEnabled, () -> {
             config.structureFinderEnabled = !config.structureFinderEnabled;
             StructureFinder.invalidate();
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.structure_finder", config.structureFinderEnabled));
         }).build();
-        var tracers = Button.builder(state("option.betterxray.tracers", config.structureTracersEnabled), b -> {
+        var tracers = GuiLayout.stateButton("option.betterxray.tracers", () -> config.structureTracersEnabled, () -> {
             config.structureTracersEnabled = !config.structureTracersEnabled;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.tracers", config.structureTracersEnabled));
         }).build();
         finder.active = tracers.active = StructureFinder.available();
         y = GuiLayout.row(left, y, contentWidth, finder, tracers) + m.rowGap;
@@ -60,27 +53,16 @@ public final class StructureScreen extends Screen {
         infoY = y;
         y += font.lineHeight + m.rowGap;
 
-        var search = new EditBox(font, 0, 0, 0, GuiLayout.BUTTON_HEIGHT, Component.translatable("screen.betterxray.search"));
-        search.setHint(Component.translatable("screen.betterxray.search"));
-        search.setMaxLength(200);
-        search.setValue(query);
-        var filter = Button.builder(filterLabel(), b -> {
-            selectedOnly = !selectedOnly;
-            b.setMessage(filterLabel());
-            refresh();
-        }).build();
-        y = ListScreens.searchRow(left, y, contentWidth, search, filter) + ListScreens.listGap(m);
-        addRenderableWidget(search);
-        addRenderableWidget(filter);
+        var search = ListScreens.searchField(font, "screen.betterxray.search", "screen.betterxray.search", query);
+        var filter = GuiLayout.cycleButton(this::filterLabel, () -> { selectedOnly = !selectedOnly; refresh(); }).build();
+        y = ListScreens.searchRow(left, y, contentWidth, search, filter, this::addRenderableWidget) + ListScreens.listGap(m);
 
         list = addRenderableWidget(new StructureList(this, minecraft, contentWidth, Math.max(0, footerY - ListScreens.listGap(m) - y),
             y, ListScreens.rowHeight(m)));
         list.placeAt(left);
         search.setResponder(value -> { query = value; refresh(); });
         refresh();
-        int doneWidth = Math.min(DONE_MAX_WIDTH, contentWidth);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds((width - doneWidth) / 2, footerY, doneWidth, GuiLayout.BUTTON_HEIGHT).build());
+        addRenderableWidget(GuiLayout.doneButton(this, footerY, contentWidth));
         setInitialFocus(search);
     }
 
@@ -111,7 +93,7 @@ public final class StructureScreen extends Screen {
         private static final int ROW_INSET = 12;
         /** Width of the clickable color square at the right end of a row. */
         private static final int COLOR_AREA = 22;
-        private final java.util.List<Row> rows;
+        private final List<Row> rows;
         /** Parent of the color screen. */
         private final Screen screen;
 

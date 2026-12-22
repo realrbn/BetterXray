@@ -4,13 +4,13 @@ import dev.betterxray.config.BlockSelection;
 import dev.betterxray.config.XRayConfigManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 /**
  * Blocks and block tags of a selection. Selected tag rows ({@code #c:ores}) come first, other
@@ -24,7 +24,7 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
     private final Runnable changed;
     private final boolean highlight;
     /** Opens the color of a highlighted block or tag (ID, name); {@code null} when rows have no color square. */
-    private final java.util.function.BiConsumer<String, Component> openColor;
+    private final BiConsumer<String, Component> openColor;
     /** Comfortable row height: name and registry ID with generous padding. */
     public static final int ROW_HEIGHT = 36;
     /** Denser row height used when little vertical space is available. */
@@ -33,17 +33,11 @@ public final class BlockListWidget extends SelectionList<BlockListWidget.Row> {
     /** Width of the clickable color square area at the right end of a highlight row. */
     private static final int COLOR_AREA = 22;
 
-    public BlockListWidget(Minecraft minecraft, int width, int height, int top, Runnable changed) {
-        this(minecraft, width, height, top, changed, false);
-    }
-    public BlockListWidget(Minecraft minecraft, int width, int height, int top, Runnable changed, boolean highlight) {
-        this(minecraft, width, height, top, changed, highlight, ROW_HEIGHT);
-    }
     public BlockListWidget(Minecraft minecraft, int width, int height, int top, Runnable changed, boolean highlight, int rowHeight) {
         this(minecraft, width, height, top, changed, highlight, rowHeight, null);
     }
     public BlockListWidget(Minecraft minecraft, int width, int height, int top, Runnable changed, boolean highlight, int rowHeight,
-                           java.util.function.BiConsumer<String, Component> openColor) {
+                           BiConsumer<String, Component> openColor) {
         super(minecraft, width, height, top, rowHeight);
         this.changed = changed;
         this.highlight = highlight;

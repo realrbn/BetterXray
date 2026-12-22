@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
 import dev.betterxray.XRayClient;
 import dev.betterxray.compat.Platform;
 import java.io.IOException;
@@ -32,7 +33,7 @@ public final class XRayConfigManager {
                 JsonObject root = GSON.fromJson(reader, JsonObject.class);
                 if (root == null) throw new JsonParseException("empty file");
                 // 1.3.2 stored Hide Mobs as a switch; on hid every mob.
-                if (root.get("hideMobs") instanceof com.google.gson.JsonPrimitive old && old.isBoolean())
+                if (root.get("hideMobs") instanceof JsonPrimitive old && old.isBoolean())
                     root.addProperty("hideMobs", (old.getAsBoolean() ? XRayConfig.HideMobs.ALL : XRayConfig.HideMobs.OFF).name());
                 boolean[] dropped = {false};
                 XRayConfig loaded = parse(root, dropped);

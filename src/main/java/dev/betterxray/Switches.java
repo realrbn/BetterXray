@@ -5,6 +5,7 @@ import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.XRayRenderController;
 import dev.betterxray.render.XRayState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import static dev.betterxray.gui.Labels.onOff;
@@ -23,6 +24,12 @@ public final class Switches {
     /** Message when Cave-Find cannot run in this dimension, else {@code null}. */
     public static Component caveFindBlocked() {
         return XRayState.caveFindAvailable() ? null : Component.translatable("message.betterxray.cave_find_dimension");
+    }
+
+    /** Message when slime chunks cannot be shown (the seed is only known in singleplayer), else {@code null}. */
+    public static Component slimeChunksBlocked() {
+        return Minecraft.getInstance().getSingleplayerServer() != null ? null
+            : Component.translatable("message.betterxray.slime_chunks_singleplayer");
     }
 
     // ---- switches that change the meshes ----
@@ -59,6 +66,7 @@ public final class Switches {
 
     // ---- saved switches ----
 
+    /** Callers check {@link #slimeChunksBlocked()} first. */
     public static Component setSlimeChunks(boolean value) {
         config().slimeChunkFinderEnabled = value;
         XRayConfigManager.save();

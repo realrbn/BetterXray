@@ -2,10 +2,13 @@ package dev.betterxray.mixin;
 
 //? if <1.21.11 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.betterxray.render.ChunkMeshing;
 import dev.betterxray.render.XRayState;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.RenderChunkRegion;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,9 +35,9 @@ public abstract class TerrainMixin {
 
     @ModifyExpressionValue(method = "compile", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/ItemBlockRenderTypes;getChunkRenderType(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/client/renderer/RenderType;"))
-    private RenderType xray$layer(RenderType original, @com.llamalad7.mixinextras.sugar.Local BlockState state,
-                                  @com.llamalad7.mixinextras.sugar.Local(ordinal = 2) net.minecraft.core.BlockPos pos,
-                                  @com.llamalad7.mixinextras.sugar.Local net.minecraft.client.renderer.chunk.RenderChunkRegion region) {
+    private RenderType xray$layer(RenderType original, @Local BlockState state,
+                                  @Local(ordinal = 2) BlockPos pos,
+                                  @Local RenderChunkRegion region) {
         if (!XRayState.enabled() || XRayState.selected(state) || XRayState.caveBlock(region, pos)) return original;
         return RenderType.translucent();
     }

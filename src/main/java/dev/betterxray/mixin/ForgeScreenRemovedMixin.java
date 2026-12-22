@@ -3,6 +3,7 @@ package dev.betterxray.mixin;
 //? if forge && >=26.4 {
 /*import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import dev.betterxray.gui.GlassTheme;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +33,7 @@ abstract class ForgeScreenRemovedMixin {
     @Inject(method = "setScreen", at = @At("TAIL"))
     private void xray$removed(Screen next, CallbackInfo ci, @Share("old") LocalRef<Screen> old) {
         Screen previous = old.get();
-        if (previous != null && previous != screen && previous.getClass().getName().startsWith("dev.betterxray."))
+        if (previous != screen && GlassTheme.owns(previous))
             previous.removed();
     }
 }

@@ -76,7 +76,7 @@ public final class PresetTransfer {
         JsonElement nameElement = root.get("name");
         if (nameElement != null && !nameElement.isJsonNull()) {
             if (!(nameElement instanceof JsonPrimitive primitive) || !primitive.isString()) return new Failure("invalid");
-            name = sanitizeName(primitive.getAsString());
+            name = XRayConfig.sanitizePresetName(primitive.getAsString());
         }
 
         JsonElement blocksElement = root.get("blocks");
@@ -93,20 +93,6 @@ public final class PresetTransfer {
             else blocks.add(entry);
         }
         return new Imported(name, blocks, invalid, unknown);
-    }
-
-    /** Trimmed, control characters removed, at most {@link XRayConfig.MAX_PRESET_NAME_LENGTH}; null when empty. */
-    static String sanitizeName(String raw) {
-        StringBuilder clean = new StringBuilder();
-        raw.codePoints().filter(c -> !Character.isISOControl(c)).forEach(clean::appendCodePoint);
-        String name = clean.toString().trim();
-        if (name.isEmpty()) return null;
-        if (name.length() > XRayConfig.MAX_PRESET_NAME_LENGTH) {
-            int end = XRayConfig.MAX_PRESET_NAME_LENGTH;
-            if (Character.isHighSurrogate(name.charAt(end - 1))) end--;
-            name = name.substring(0, end).trim();
-        }
-        return name;
     }
 
     /** Replaces preset {@code index} with the imported one. */

@@ -2,8 +2,13 @@ package dev.betterxray.compat;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 
 /** Version-neutral access to client APIs that moved between Minecraft generations. */
 public final class Mc {
@@ -51,24 +56,24 @@ public final class Mc {
     }
 
     /** Registered block for an ID such as {@code minecraft:diamond_ore}, or null if unknown/invalid. */
-    public static net.minecraft.world.level.block.Block block(String id) {
+    public static Block block(String id) {
         Identifier key = Identifier.tryParse(id);
-        if (key == null || !net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(key)) return null;
+        if (key == null || !BuiltInRegistries.BLOCK.containsKey(key)) return null;
         //? if >=1.21.2 {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(key);
+        return BuiltInRegistries.BLOCK.getValue(key);
         //?} else {
-        /*return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(key);
+        /*return BuiltInRegistries.BLOCK.get(key);
         *///?}
     }
 
     /** Registered entity type for an ID, or null if unknown/invalid. */
-    public static net.minecraft.world.entity.EntityType<?> entityType(String id) {
+    public static EntityType<?> entityType(String id) {
         Identifier key = Identifier.tryParse(id);
-        if (key == null || !net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(key)) return null;
+        if (key == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(key)) return null;
         //? if >=1.21.2 {
-        return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(key);
+        return BuiltInRegistries.ENTITY_TYPE.getValue(key);
         //?} else {
-        /*return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(key);
+        /*return BuiltInRegistries.ENTITY_TYPE.get(key);
         *///?}
     }
 
@@ -77,6 +82,49 @@ public final class Mc {
         return Identifier.fromNamespaceAndPath(namespace, path);
         //?} else {
         /*return new Identifier(namespace, path);
+        *///?}
+    }
+
+    /** Lowest block Y of a level. */
+    public static int minY(Level level) {
+        //? if >=1.21.2 {
+        return level.getMinY();
+        //?} else {
+        /*return level.getMinBuildHeight();
+        *///?}
+    }
+
+    /** Highest block Y of a level (inclusive). */
+    public static int maxY(Level level) {
+        //? if >=1.21.2 {
+        return level.getMaxY();
+        //?} else {
+        /*return level.getMaxBuildHeight() - 1;
+        *///?}
+    }
+
+    // ChunkPos became a record with x()/z()/pack() in 26.1.
+    public static int chunkX(ChunkPos pos) {
+        //? if >=26.1 {
+        return pos.x();
+        //?} else {
+        /*return pos.x;
+        *///?}
+    }
+
+    public static int chunkZ(ChunkPos pos) {
+        //? if >=26.1 {
+        return pos.z();
+        //?} else {
+        /*return pos.z;
+        *///?}
+    }
+
+    public static long pack(ChunkPos pos) {
+        //? if >=26.1 {
+        return pos.pack();
+        //?} else {
+        /*return pos.toLong();
         *///?}
     }
 

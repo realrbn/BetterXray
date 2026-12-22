@@ -6,7 +6,6 @@ import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.StructureFinder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -20,7 +19,7 @@ import java.util.function.Supplier;
  * fallback color (the global highlight color, or the structure's generated color) until a palette
  * color or the RGB sliders give it its own; the reset button removes that override again.
  */
-public final class HighlightColorScreen extends Screen {
+public final class HighlightColorScreen extends PanelScreen {
     private final Screen parent;
     private final String id;
     /** Map that holds the own colors of this kind of entry; {@link #id} is the key. */
@@ -82,39 +81,7 @@ public final class HighlightColorScreen extends Screen {
             inherits() ? Component.translatable(inheritKey, name) : name);
     }
 
-    @Override protected void init() {
-        int panelWidth = GuiLayout.contentWidth(width, 310);
-        var metrics = GuiLayout.COMPACT;
-        titleY = ListScreens.titleY(metrics);
-        var panel = buildControls(panelWidth, metrics);
-        int top = ListScreens.controlsTop(metrics, font);
-        int doneY = ListScreens.footerY(metrics, height);
-        int space = Math.max(GuiLayout.BUTTON_HEIGHT, doneY - metrics.sectionGap - top);
-        if (panel.getHeight() <= space) {
-            panel.setPosition((width - panelWidth) / 2, top);
-            panel.visitWidgets(this::addRenderableWidget);
-        } else {
-            panel = buildControls(Math.max(40, panelWidth - 2 * GuiLayout.SCROLLBAR_RESERVE), metrics);
-            //? if >=1.21.11 {
-            var scroll = new ScrollableLayout(minecraft, panel, space);
-            // 1.21.11's constructor does not keep the max height; arrangeElements() would collapse the viewport to 0.
-            //? if <26.1
-            /*scroll.setMaxHeight(space);*/
-            scroll.arrangeElements();
-            //?} else {
-            /*var scroll = new ScrollArea(panel, space);
-            *///?}
-            scroll.setPosition((width - scroll.getWidth()) / 2, top);
-            //? if >=1.21.11 {
-            scroll.visitWidgets(this::addRenderableWidget);
-            //?} else {
-            /*addRenderableWidget(scroll);
-            *///?}
-        }
-        int doneWidth = Math.min(200, panelWidth);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds((width - doneWidth) / 2, doneY, doneWidth, GuiLayout.BUTTON_HEIGHT).build());
-    }
+    @Override protected void init() { titleY = initColorControls(this::buildControls); }
 
     private GuiLayout.Panel buildControls(int width, GuiLayout metrics) {
         var panel = new GuiLayout.Panel(width);
@@ -132,32 +99,17 @@ public final class HighlightColorScreen extends Screen {
         globalButton.active = !inherits();
         int y = GuiLayout.row(0, 0, width, colorButton, globalButton) + metrics.rowGap;
         panel.add(colorButton); panel.add(globalButton);
-        int initial = color();
         for (int channel = 0; channel < 3; channel++) {
-            int shift = 16 - 8 * channel, index = channel;
-            var slider = new AbstractSliderButton(0, 0, width, GuiLayout.BUTTON_HEIGHT, Component.empty(),
-                ((initial >>> shift) & 255) / 255.0) {
-                { updateMessage(); }
-                @Override protected void updateMessage() {
-                    setMessage(Component.translatable("option.betterxray.color." + index, (int)Math.round(value * 255)));
-                }
-                @Override protected void applyValue() {
-                    putColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
-                    sliderChanged = true;
-                    colorButton.setMessage(colorLabel());
-                    globalButton.active = !inherits();
-                }
-            };
+            var slider = new ColorSlider(width, channel, this::color, value -> {
+                putColor(value);
+                sliderChanged = true;
+                colorButton.setMessage(colorLabel());
+                globalButton.active = !inherits();
+            });
             y = GuiLayout.row(0, y, width, slider) + metrics.rowGap;
             panel.add(slider);
         }
-        var preview = new AbstractWidget(0, y, width, 16, Component.translatable("option.betterxray.highlight_preview")) {
-            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-                g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), color());
-            }
-            @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
-        };
-        panel.add(preview);
+        panel.add(colorPreview(y, width, "option.betterxray.highlight_preview", this::color));
         return panel;
     }
 

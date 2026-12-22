@@ -37,12 +37,11 @@ import static dev.betterxray.gui.Labels.state;
  * <p>A message from update-check.json ({@link UpdateChecker#menuMessage()}) is shown in yellow
  * between the title and the controls; the screen is rebuilt when it arrives or changes.</p>
  */
-public final class XRayConfigScreen extends Screen {
+public final class XRayConfigScreen extends PanelScreen {
     private static final int SINGLE_COLUMN_MAX_WIDTH = 310;
     /** Each column of the two-column layout; narrower columns would truncate default preset names. */
     private static final int TWO_COLUMN_WIDTH = 200;
     private static final int COLUMN_GAP = 10;
-    private static final int DONE_MAX_WIDTH = 200;
     /** Free space kept above and below the panel before a denser layout is preferred. */
     private static final int COMFORT = 24;
     /** Width and line limit of the update-check.json message under the title. */
@@ -114,7 +113,7 @@ public final class XRayConfigScreen extends Screen {
             addRenderableWidget(note(width / 2, y, width - 2 * GuiLayout.MARGIN));
             y += noteHeight;
         }
-        addDone(y);
+        addRenderableWidget(GuiLayout.doneButton(this, y, width - 2 * GuiLayout.MARGIN));
         return true;
     }
 
@@ -127,34 +126,14 @@ public final class XRayConfigScreen extends Screen {
         int doneY = height - m.edge - GuiLayout.BUTTON_HEIGHT;
         int viewport = Math.max(GuiLayout.BUTTON_HEIGHT, doneY - m.sectionGap - top);
         GuiLayout.Panel content = buildContent(twoColumns, Math.max(40, columnWidth), m, true);
-        //? if >=1.21.11 {
-        var scroll = new ScrollableLayout(minecraft, content, viewport);
-        // 1.21.11's constructor does not keep the max height; arrangeElements() would collapse the viewport to 0.
-        //? if <26.1
-        /*scroll.setMaxHeight(viewport);*/
-        scroll.arrangeElements();
-        //?} else {
-        /*var scroll = new ScrollArea(content, viewport);
-        *///?}
-        scroll.setPosition((width - scroll.getWidth()) / 2, top);
-        setCard(scroll.getX(), top, scroll.getWidth(), scroll.getHeight());
-        //? if >=1.21.11 {
-        scroll.visitWidgets(this::addRenderableWidget);
-        //?} else {
-        /*addRenderableWidget(scroll);
-        *///?}
-        addDone(doneY);
+        var area = addScrolling(content, viewport, top);
+        setCard(area.x(), top, area.width(), area.height());
+        addRenderableWidget(GuiLayout.doneButton(this, doneY, width - 2 * GuiLayout.MARGIN));
     }
 
     private void setCard(int x, int y, int w, int h) {
         int pad = 6;
         card = new int[] {Math.max(0, x - pad), Math.max(0, y - pad), Math.min(width, x + w + pad), Math.min(height, y + h + pad)};
-    }
-
-    private void addDone(int y) {
-        int doneWidth = Math.min(DONE_MAX_WIDTH, width - 2 * GuiLayout.MARGIN);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds((width - doneWidth) / 2, y, doneWidth, GuiLayout.BUTTON_HEIGHT).build());
     }
 
     private StringWidget note(int centerX, int y, int maxWidth) {
@@ -179,18 +158,14 @@ public final class XRayConfigScreen extends Screen {
         var panel = new GuiLayout.Panel(panelWidth);
 
         // Display options.
-        var xray = Button.builder(state("option.betterxray.enabled", c.enabled), b -> {
-            c.enabled = !c.enabled; b.setMessage(state("option.betterxray.enabled", c.enabled));
-        }).build();
-        var fullbright = Button.builder(state("option.betterxray.fullbright", c.fullbright), b -> {
+        var xray = GuiLayout.stateButton("option.betterxray.enabled", () -> c.enabled, () -> c.enabled = !c.enabled).build();
+        var fullbright = GuiLayout.stateButton("option.betterxray.fullbright", () -> c.fullbright, () -> {
             c.fullbright = !c.fullbright;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.fullbright", c.fullbright));
         }).build();
         // Cave-Find; applied with the other display options when the screen closes.
-        var caveFind = Button.builder(state("option.betterxray.cave_find", c.caveFind), b -> {
-            c.caveFind = !c.caveFind; b.setMessage(state("option.betterxray.cave_find", c.caveFind));
-        }).tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find"))).build();
+        var caveFind = GuiLayout.stateButton("option.betterxray.cave_find", () -> c.caveFind, () -> c.caveFind = !c.caveFind)
+            .tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.cave_find"))).build();
         if (!XRayState.caveFindAvailable()) {
             // Keep the setting when visiting an unsupported custom dimension.
             caveFind.active = false;
@@ -231,17 +206,13 @@ public final class XRayConfigScreen extends Screen {
         }
         var opacity = new OpacitySlider();
         // Wireframe mode; applied with the other display options when the screen closes.
-        var wireframe = Button.builder(state("option.betterxray.wireframe", c.wireframe), b -> {
-            c.wireframe = !c.wireframe; b.setMessage(state("option.betterxray.wireframe", c.wireframe));
+        var wireframe = GuiLayout.stateButton("option.betterxray.wireframe", () -> c.wireframe, () -> {
+            c.wireframe = !c.wireframe;
             opacity.sync();
         }).tooltip(Tooltip.create(Component.translatable(XRayState.wireframeUnavailable() ? "tooltip.betterxray.wireframe_device"
             : XRayState.faintUnsupported() ? "tooltip.betterxray.wireframe_shader" : "tooltip.betterxray.wireframe"))).build();
-        var water = Button.builder(state("option.betterxray.water", c.showWater), b -> {
-            c.showWater = !c.showWater; b.setMessage(state("option.betterxray.water", c.showWater));
-        }).build();
-        var lava = Button.builder(state("option.betterxray.lava", c.showLava), b -> {
-            c.showLava = !c.showLava; b.setMessage(state("option.betterxray.lava", c.showLava));
-        }).build();
+        var water = GuiLayout.stateButton("option.betterxray.water", () -> c.showWater, () -> c.showWater = !c.showWater).build();
+        var lava = GuiLayout.stateButton("option.betterxray.lava", () -> c.showLava, () -> c.showLava = !c.showLava).build();
 
         // Presets.
         //? if >=1.21.11 {
@@ -273,10 +244,9 @@ public final class XRayConfigScreen extends Screen {
             Mc.setScreen(minecraft, new StructureScreen(this))).build()};
         var esp = Button.builder(Component.translatable("screen.betterxray.esp"), b ->
             Mc.setScreen(minecraft, new MobEspScreen(this))).build();
-        var updateCheck = Button.builder(state("option.betterxray.update_check", c.updateCheckEnabled), b -> {
+        var updateCheck = GuiLayout.stateButton("option.betterxray.update_check", () -> c.updateCheckEnabled, () -> {
             c.updateCheckEnabled = !c.updateCheckEnabled;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.update_check", c.updateCheckEnabled));
         }).tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.update_check"))).build();
 
         // Experimental shader opacity patch (Iris on Fabric 26.3+ only). Takes effect after a shader reload.

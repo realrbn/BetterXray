@@ -5,8 +5,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class XRayConfig {
     public static final int PRESET_COUNT = 3;
@@ -242,7 +245,7 @@ public final class XRayConfig {
     public int itemEspColor(String itemId) { return effectiveItemEsp(itemId).color(); }
 
     /** Removes every per-mob override of the given group's mobs; returns how many mobs changed. */
-    public int clearEspOverrides(java.util.function.Predicate<String> inGroup) {
+    public int clearEspOverrides(Predicate<String> inGroup) {
         int before = mobEsp.size();
         mobEsp.entrySet().removeIf(entry -> inGroup.test(entry.getKey()));
         return before - mobEsp.size();
@@ -256,7 +259,7 @@ public final class XRayConfig {
     public void migrateLegacyMobEsp() {
         mobEspGroups = createDefaultEspGroups();
         if (mobEsp == null) return;
-        mobEsp.values().removeIf(java.util.Objects::isNull);
+        mobEsp.values().removeIf(Objects::isNull);
         for (MobEspSettings setting : mobEsp.values()) {
             if (Boolean.TRUE.equals(setting.enabled)) {
                 if (setting.style == null) setting.style = EspStyle.OUTLINE;
@@ -325,15 +328,23 @@ public final class XRayConfig {
         visibleBlocks = null;
     }
 
+    /** Trimmed, control characters removed, at most {@link #MAX_PRESET_NAME_LENGTH}; null when empty. */
+    public static String sanitizePresetName(String raw) {
+        StringBuilder clean = new StringBuilder();
+        raw.codePoints().filter(c -> !Character.isISOControl(c)).forEach(clean::appendCodePoint);
+        String name = clean.toString().trim();
+        if (name.isEmpty()) return null;
+        if (name.length() > MAX_PRESET_NAME_LENGTH) {
+            int end = MAX_PRESET_NAME_LENGTH;
+            if (Character.isHighSurrogate(name.charAt(end - 1))) end--;
+            name = name.substring(0, end).trim();
+        }
+        return name;
+    }
+
     public void sanitize() {
-        if (mobEsp == null) mobEsp = new LinkedHashMap<>();
-        mobEsp.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
-        mobEsp.values().forEach(MobEspSettings::sanitize);
-        mobEsp.values().removeIf(MobEspSettings::isEmpty);
-        if (itemEsp == null) itemEsp = new LinkedHashMap<>();
-        itemEsp.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
-        itemEsp.values().forEach(MobEspSettings::sanitize);
-        itemEsp.values().removeIf(MobEspSettings::isEmpty);
+        mobEsp = sanitizeOverrides(mobEsp);
+        itemEsp = sanitizeOverrides(itemEsp);
         if (mobEspGroups == null) mobEspGroups = new LinkedHashMap<>();
         Map<String, MobEspGroupSettings> groups = new LinkedHashMap<>();
         for (MobEspGroup group : MobEspGroup.values()) {
@@ -347,14 +358,10 @@ public final class XRayConfig {
         highlightBlocks.remove(null);
         if (structures == null) structures = new LinkedHashSet<>();
         structures.remove(null);
-        if (structureColors == null) structureColors = new LinkedHashMap<>();
-        structureColors.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
-        structureColors.replaceAll((key, color) -> color | 0xff000000);
+        structureColors = sanitizeColors(structureColors);
         if (hideMobs == null) hideMobs = HideMobs.OFF;
         highlightColor |= 0xff000000;
-        if (highlightBlockColors == null) highlightBlockColors = new LinkedHashMap<>();
-        highlightBlockColors.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
-        highlightBlockColors.replaceAll((id, color) -> color | 0xff000000);
+        highlightBlockColors = sanitizeColors(highlightBlockColors);
         if (highlightRangeChunks != null) {
             // 1.0.6 and older stored whole chunks; keep the same reach in blocks.
             if (highlightRangeChunks > 0 && highlightRangeBlocks == 0)
@@ -383,6 +390,23 @@ public final class XRayConfig {
         visibleBlocks = null;
     }
 
+    /** Drops null and empty override entries and makes the colors opaque. */
+    private static Map<String, MobEspSettings> sanitizeOverrides(Map<String, MobEspSettings> overrides) {
+        if (overrides == null) return new LinkedHashMap<>();
+        overrides.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
+        overrides.values().forEach(MobEspSettings::sanitize);
+        overrides.values().removeIf(MobEspSettings::isEmpty);
+        return overrides;
+    }
+
+    /** Drops null entries and makes the colors opaque. */
+    private static Map<String, Integer> sanitizeColors(Map<String, Integer> colors) {
+        if (colors == null) return new LinkedHashMap<>();
+        colors.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
+        colors.replaceAll((key, color) -> color | 0xff000000);
+        return colors;
+    }
+
     /** Zero (render distance / unlimited) or a range between one step and the maximum. */
     private static int sanitizeRange(int blocks) {
         return blocks <= 0 ? 0 : Mc.clamp(blocks, RANGE_STEP_BLOCKS, MAX_RANGE_BLOCKS);
@@ -394,7 +418,7 @@ public final class XRayConfig {
     public enum HideMobs {
         OFF, WALLS, ALL;
         public HideMobs next() { return values()[(ordinal() + 1) % values().length]; }
-        public String key() { return "option.betterxray.hide_mobs." + name().toLowerCase(java.util.Locale.ROOT); }
+        public String key() { return "option.betterxray.hide_mobs." + name().toLowerCase(Locale.ROOT); }
     }
 
     /** Player ESP health display: off, numbers, bar or both. */
@@ -451,11 +475,8 @@ public final class XRayConfig {
         }
 
         private void sanitize(int index) {
-            if (name == null || name.trim().isEmpty()) name = "Preset " + (index + 1);
-            else {
-                name = name.trim();
-                if (name.length() > MAX_PRESET_NAME_LENGTH) name = name.substring(0, MAX_PRESET_NAME_LENGTH);
-            }
+            String clean = name == null ? null : sanitizePresetName(name);
+            name = clean != null ? clean : "Preset " + (index + 1);
             if (visibleBlocks == null) visibleBlocks = createDefaultPreset(index).visibleBlocks;
             else visibleBlocks.remove(null);
         }

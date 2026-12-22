@@ -136,6 +136,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.betterxray.render.XRayState;
 import dev.betterxray.render.XRayVertexConsumer;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;
+import net.fabricmc.fabric.impl.client.indigo.renderer.render.AbstractBlockRenderContext;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainRenderContext;
 import net.minecraft.client.renderer.RenderType;
@@ -201,7 +202,7 @@ public abstract class IndigoMixin {
 
     @WrapOperation(method = "renderQuad", remap = false, at = @At(value = "INVOKE", remap = true,
         target = "Lnet/fabricmc/fabric/impl/client/indigo/renderer/render/AbstractBlockRenderContext;getVertexConsumer(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"))
-    private VertexConsumer xray$buffer(net.fabricmc.fabric.impl.client.indigo.renderer.render.AbstractBlockRenderContext self, RenderType layer,
+    private VertexConsumer xray$buffer(AbstractBlockRenderContext self, RenderType layer,
                                        Operation<VertexConsumer> original) {
         if (!xray$terrain()) return original.call(self, layer);
         if (xray$cave) return new XRayVertexConsumer(original.call(self, layer), true);

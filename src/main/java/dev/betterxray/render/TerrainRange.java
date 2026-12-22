@@ -57,11 +57,7 @@ final class TerrainRange {
                 for (int i = pending.get(key); i < sections.length; i++) {
                     if (sections[i].hasOnlyAir()) continue;
                     int cy = chunk.getSectionYFromSectionIndex(i);
-                    //? if >=26.1 {
-                    client.levelExtractor.setSectionDirty(cx, cy, cz);
-                    //?} else {
-                    /*client.levelRenderer.setSectionDirty(cx, cy, cz);
-                    *///?}
+                    XRayRenderController.setSectionDirty(client, cx, cy, cz);
                     if (++dirty >= MAX_DIRTY || System.nanoTime() - start >= TICK_BUDGET_NS) {
                         pending.put(key, i + 1);
                         return;

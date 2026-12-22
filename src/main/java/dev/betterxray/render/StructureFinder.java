@@ -1,5 +1,6 @@
 package dev.betterxray.render;
 
+import dev.betterxray.compat.Mc;
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.debug.DebugMode;
 import net.minecraft.client.Minecraft;
@@ -251,12 +252,7 @@ public final class StructureFinder {
             long start = System.nanoTime();
             int[] chunks = new int[1];
             List<Found> found = scan(server.getLevel(dimension), center, radius, wanted, chunks);
-            //? if >=26.1 {
-            int centerX = center.x(), centerZ = center.z();
-            //?} else {
-            /*int centerX = center.x, centerZ = center.z;
-            *///?}
-            return new Scan(dimension, found, centerX, centerZ, radius, chunks[0], System.nanoTime() - start);
+            return new Scan(dimension, found, Mc.chunkX(center), Mc.chunkZ(center), radius, chunks[0], System.nanoTime() - start);
         }, server);
     }
 
@@ -287,11 +283,7 @@ public final class StructureFinder {
         Scan scan = last;
         Minecraft client = Minecraft.getInstance();
         if (scan.dimension() == null || client.level == null || !client.level.dimension().equals(scan.dimension())) return;
-        //? if >=1.21.2 {
-        int bottom = client.level.getMinY(), top = client.level.getMaxY() + 1;
-        //?} else {
-        /*int bottom = client.level.getMinBuildHeight(), top = client.level.getMaxBuildHeight();
-        *///?}
+        int bottom = Mc.minY(client.level), top = Mc.maxY(client.level) + 1;
         AABB area = new AABB((scan.centerX() - scan.radius()) * 16.0, bottom, (scan.centerZ() - scan.radius()) * 16.0,
             (scan.centerX() + scan.radius() + 1) * 16.0, top, (scan.centerZ() + scan.radius() + 1) * 16.0);
         if (frustum.isVisible(area)) sink.box(area, 0xffff40ff);
@@ -309,11 +301,7 @@ public final class StructureFinder {
         Map<Structure, LongOpenHashSet> seen = new HashMap<>();
         List<Found> result = new ArrayList<>();
         var chunks = level.getChunkSource();
-        //? if >=26.1 {
-        int centerX = center.x(), centerZ = center.z();
-        //?} else {
-        /*int centerX = center.x, centerZ = center.z;
-        *///?}
+        int centerX = Mc.chunkX(center), centerZ = Mc.chunkZ(center);
         for (int x = centerX - radius; x <= centerX + radius; x++) for (int z = centerZ - radius; z <= centerZ + radius; z++) {
             LevelChunk chunk = chunks.getChunkNow(x, z);
             if (chunk == null) continue;

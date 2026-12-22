@@ -52,28 +52,29 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         if (mixinPackage.endsWith(".sodium")) {
             // Without Sodium the targets do not exist; unlisted mixins are never prepared.
             if (!Platform.sodiumLoaded()) return List.of();
-            //? if >=26.1 {
-            return List.of("SodiumCaveTaskMixin", "SodiumBlockMixin", "SodiumCullMixin", "SodiumOcclusionMixin", "SodiumFluidMixin",
-                "SodiumFluidFacesMixin", "SodiumMeshOrderMixin", "SodiumPipelineMixin", "SodiumSortMixin");
-            //?} else if >=1.21 {
-            /*var sodium = new ArrayList<>(List.of("SodiumCaveTaskMixin", "SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin", "SodiumSortMixin"));
-            // Wireframe mode: Sodium 0.8 draws terrain with its own GL state.
-            sodium.add("SodiumWireframeMixin");
+            var sodium = new ArrayList<>(List.of("SodiumCaveTaskMixin", "SodiumBlockMixin", "SodiumCullMixin",
+                "SodiumFluidMixin", "SodiumFluidFacesMixin"));
+            // Sodium 0.9 (26.x).
+            //? if >=26.1
+            sodium.addAll(List.of("SodiumOcclusionMixin", "SodiumMeshOrderMixin", "SodiumPipelineMixin"));
+            // Wireframe mode: Sodium 0.8 and older draw terrain with their own GL state.
+            //? if <26.1
+            /*sodium.add("SodiumWireframeMixin");*/
+            // Also Embeddium (Forge 1.20.1), a Sodium 0.5 fork; Sodium 0.5 on Fabric 1.20.1 does not sort translucency.
+            //? if >=1.21 || forge
+            sodium.add("SodiumSortMixin");
+            // 1.20.1: real vertex alpha; Embeddium has it already, Sodium needs a shader patch for it.
+            //? if <1.21
+            /*sodium.add("SodiumVertexMixin");*/
+            //? if fabric && <1.21
+            /*sodium.addAll(List.of("SodiumShaderOptionsMixin", "SodiumShaderParserMixin"));*/
             return sodium;
-            *///?} else if forge {
-            /*// Embeddium (Forge 1.20.1), a Sodium 0.5 fork with real vertex alpha: no shader patch.
-            return List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin", "SodiumVertexMixin", "SodiumSortMixin",
-                "SodiumWireframeMixin", "SodiumCaveTaskMixin");
-            *///?} else {
-            /*return List.of("SodiumBlockMixin", "SodiumCullMixin", "SodiumFluidMixin", "SodiumFluidFacesMixin",
-                "SodiumVertexMixin", "SodiumShaderOptionsMixin", "SodiumShaderParserMixin", "SodiumWireframeMixin", "SodiumCaveTaskMixin");
-            *///?}
         }
-        var mixins = new ArrayList<>(renderMixins());
+        var mixins = renderMixins();
         // Wireframe mode under vanilla's improved transparency (OIT stage pipelines; 26.4: ChunkLayerMixin).
         //? if >=26.3 && <26.4
         mixins.add("OitWireframeMixin");
-        // Fabric 26.4: vertex alpha for faint terrain (FaintQuadBuffer, TerrainShaderPatch).
+        // Fabric and Forge 26.4: vertex alpha for faint terrain (FaintQuadBuffer, TerrainShaderPatch).
         // With Indigo (Fabric API 0.169.1+) its own terrain shader carries the vertex alpha.
         //? if (fabric || forge) && >=26.4 {
         /*if (!Platform.indigoTerrain()) {
@@ -85,75 +86,56 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
         //? if >=26.1
         mixins.add("FluidOrderMixin");
         //? if <26.1
-        //mixins.add("CaveTaskMixin");
+        /*mixins.add("CaveTaskMixin");*/
         // ESP "full view distance": integrated-server entity tracking (FarEspTracking).
         mixins.add("FarEspTrackingMixin");
         mixins.add("FarEspChunkMapMixin");
         mixins.addAll(GLASS_MIXINS);
         // Forge 1.21.1 lacks a HUD event. NeoForge renamed RenderGuiEvent to RenderHudEvent in 26.4.0.6-beta.
         //? if (forge && >=1.21 && <1.21.11) || (neoforge && >=26.4)
-        //mixins.add("DebugHudMixin");
+        /*mixins.add("DebugHudMixin");*/
         // Forge 26.4: Gui.setScreen never calls Screen.removed() (ForgeScreenRemovedMixin).
         //? if forge && >=26.4
-        //mixins.add("ForgeScreenRemovedMixin");
+        /*mixins.add("ForgeScreenRemovedMixin");*/
         return mixins;
     }
 
+    /** Order matters between mixins of the same target class. */
     private static List<String> renderMixins() {
+        var mixins = new ArrayList<String>();
+        // Block meshing. Comes first: SectionCompilerMixin applies before TranslucentSortMixin (both SectionCompiler).
+        // Fabric before 26.4 meshes with Indigo; Forge and NeoForge with the vanilla block renderer (1.21.1 and
+        // Forge one call per render type).
+        //? if fabric && <26.4
+        mixins.add("IndigoMixin");
+        //? if fabric && >=1.21.11 && <26.1
+        /*mixins.add("IndigoCullMixin");*/
+        //? if !fabric
+        /*mixins.add("SectionCompilerMixin");*/
+        //? if !fabric && >=26.1
+        /*mixins.add("ModelBlockRendererMixin");*/
         //? if fabric && >=26.4 {
         /*// Fabric API 0.169.1+ ships Indigo again: it redirects SectionCompiler's block meshing to its own
         // renderer, so the vanilla hooks (SectionCompilerMixin, ModelBlockRendererMixin) would see nothing.
-        if (Platform.indigoTerrain())
-            return List.of("IndigoMixin", "IndigoAccessor", "IndigoTerrainMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
-                "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",
-                "BlockEntityDispatcherMixin", "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin",
-                "KeyMappingMixin", "HighlightLevelMixin", "HighlightRenderMixin", "UnderwaterFogMixin",
-                "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin",
-                "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor");
+        // Fabric API 0.169.0 has no Indigo.
+        mixins.addAll(Platform.indigoTerrain() ? List.of("IndigoMixin", "IndigoAccessor", "IndigoTerrainMixin")
+            : List.of("SectionCompilerMixin", "ModelBlockRendererMixin"));
         *///?}
-        //? if (!fabric && >=26.1) || (fabric && >=26.4) {
-        /*// Forge, NeoForge and Fabric 26.4 with Fabric API 0.169.0 (no Indigo) mesh with the vanilla block renderer
-        // (SectionCompilerMixin) instead of Indigo.
-        return List.of("SectionCompilerMixin", "ModelBlockRendererMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
-            "ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",
-            "BlockEntityDispatcherMixin", "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin",
-            "KeyMappingMixin", "HighlightLevelMixin", "HighlightRenderMixin", "UnderwaterFogMixin",
-            "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin",
-            "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor");
-        *///?} else if !fabric && <1.21.11 {
-        /*// NeoForge 1.21.1 and Forge mesh with the vanilla block renderer, one call per render type (SectionCompilerMixin).
-        return List.of("SectionCompilerMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "TranslucentDepthMixin", "BlockEntityMixin",
+        mixins.addAll(List.of("VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
             "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin", "HighlightLevelMixin", "UnderwaterFogMixin",
-            "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin", "MobEspOutlineMixin", "MobEspLevelMixin",
-            "MobEspVisibilityMixin", "MobEspSectionMixin", "NameTagMixin", "ChunkMapAccessor");
-        *///?} else if !fabric {
-        /*return List.of("SectionCompilerMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "ChunkLayerMixin",
-            "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor", "BlockEntityDispatcherMixin",
-            "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin",
-            "HighlightLevelMixin", "HighlightRenderMixin", "UnderwaterFogMixin", "UnderwaterOverlayMixin",
-            "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin", "MobEspExtractorMixin", "MobEspRenderMixin",
-            "GameRendererAccessor");
-        *///?} else if >=26.1 {
-        return List.of("IndigoMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "ChunkLayerMixin", "RenderSetupMixin",
-            "RenderTypeAccessor", "BlockEntityStateAccessor", "BlockEntityDispatcherMixin", "ModelSubmitMixin",
-            "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin", "HighlightLevelMixin",
-            "HighlightRenderMixin", "UnderwaterFogMixin", "UnderwaterOverlayMixin", "UnderwaterParticleMixin",
-            "ParticleMixin", "MobEspStateMixin", "MobEspExtractorMixin", "MobEspRenderMixin",
-            "GameRendererAccessor");
-        //?} else if >=1.21.11 {
-        /*return List.of("IndigoMixin", "IndigoCullMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "ChunkLayerMixin",
-            "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor", "BlockEntityDispatcherMixin",
-            "ModelSubmitMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin",
-            "HighlightLevelMixin", "HighlightRenderMixin", "UnderwaterFogMixin", "UnderwaterOverlayMixin",
-            "UnderwaterParticleMixin", "ParticleMixin", "MobEspStateMixin", "MobEspExtractorMixin", "MobEspRenderMixin",
-            "GameRendererAccessor");
-        *///?} else {
-        /*return List.of("IndigoMixin", "VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin", "TerrainMixin", "ModelRendererMixin",
-            "TranslucentDepthMixin", "BlockEntityMixin", "FullbrightLightmapMixin", "FullbrightKeyMixin",
-            "KeyMappingMixin", "HighlightLevelMixin", "UnderwaterFogMixin", "UnderwaterOverlayMixin",
-            "UnderwaterParticleMixin", "ParticleMixin", "MobEspOutlineMixin", "MobEspLevelMixin",
-            "MobEspVisibilityMixin", "MobEspSectionMixin", "NameTagMixin", "ChunkMapAccessor");
+            "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin"));
+        //? if >=1.21.11 {
+        mixins.addAll(List.of("ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",
+            "BlockEntityDispatcherMixin", "ModelSubmitMixin", "HighlightRenderMixin", "MobEspStateMixin",
+            "MobEspExtractorMixin", "MobEspRenderMixin", "GameRendererAccessor"));
+        //?} else {
+        /*mixins.addAll(List.of("TranslucentDepthMixin", "BlockEntityMixin", "MobEspOutlineMixin", "MobEspLevelMixin",
+            "MobEspVisibilityMixin", "MobEspSectionMixin", "NameTagMixin", "ChunkMapAccessor"));
         *///?}
+        // After TranslucentSortMixin (both SectionCompiler).
+        //? if fabric && <1.21.11
+        /*mixins.addAll(List.of("TerrainMixin", "ModelRendererMixin"));*/
+        return mixins;
     }
     @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {}
     @Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) {}

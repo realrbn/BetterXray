@@ -2,6 +2,8 @@ package dev.betterxray.mixin;
 
 //? if >=26.1 {
 import dev.betterxray.render.HighlightCache;
+import dev.betterxray.render.SlimeChunkFinder;
+import dev.betterxray.render.StructureFinder;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -27,9 +29,9 @@ public abstract class HighlightRenderMixin {
     private void betterxray$highlight(LevelRenderState state, SubmitNodeCollector collector,
                                       boolean renderOutline, CallbackInfo ci) {
         try (var ignored = ((LevelRenderer)(Object)this).collectPerFrameRenderThreadGizmos()) {
-            dev.betterxray.render.SlimeChunkFinder.render(state.cameraRenderState.pos, state.cameraRenderState.cullFrustum);
+            SlimeChunkFinder.render(state.cameraRenderState.pos, state.cameraRenderState.cullFrustum);
             HighlightCache.render(state.cameraRenderState);
-            dev.betterxray.render.StructureFinder.render(state.cameraRenderState);
+            StructureFinder.render(state.cameraRenderState);
         }
     }
 
@@ -67,6 +69,8 @@ public abstract class HighlightRenderMixin {
 /*import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import dev.betterxray.render.HighlightCache;
+import dev.betterxray.render.SlimeChunkFinder;
+import dev.betterxray.render.StructureFinder;
 import dev.betterxray.render.TracerOrigin;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -100,9 +104,9 @@ public abstract class HighlightRenderMixin {
                                       @Local Frustum frustum) {
         try (var ignored = ((LevelRenderer)(Object)this).collectPerFrameGizmos()) {
             var tracerStart = TracerOrigin.compute(camera.position(), projection, viewRotation);
-            dev.betterxray.render.SlimeChunkFinder.render(camera.position(), frustum);
+            SlimeChunkFinder.render(camera.position(), frustum);
             HighlightCache.render(camera.position(), frustum, tracerStart);
-            dev.betterxray.render.StructureFinder.render(frustum, tracerStart);
+            StructureFinder.render(frustum, tracerStart);
         }
     }
 }

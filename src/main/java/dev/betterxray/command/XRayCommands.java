@@ -6,7 +6,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -30,6 +29,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import static dev.betterxray.gui.Labels.onOff;
 
 /**
@@ -92,25 +92,20 @@ public final class XRayCommands {
                 return Component.translatable("option.betterxray.lava", onOff(value));
             }));
             root.then(toggle("fullbright", () -> config().fullbright, Switches::setFullbright));
-            root.then(literal("slimechunks").executes(c -> setSlimeChunks(!config().slimeChunkFinderEnabled))
-                .then(literal("on").executes(c -> setSlimeChunks(true)))
-                .then(literal("off").executes(c -> setSlimeChunks(false))));
-            root.then(literal("cavefind").executes(c -> setCaveFind(!config().caveFind))
-                .then(literal("on").executes(c -> setCaveFind(true)))
-                .then(literal("off").executes(c -> setCaveFind(false))));
-            root.then(literal("wireframe").executes(c -> setWireframe(!config().wireframe))
-                .then(literal("on").executes(c -> setWireframe(true)))
-                .then(literal("off").executes(c -> setWireframe(false)))
-                .then(literal("opacity").then(argument("percent", IntegerArgumentType.integer(10, 100)).executes(c -> {
-                    config().wireframeOpacity = IntegerArgumentType.getInteger(c, "percent") / 100f;
-                    XRayRenderController.apply();
-                    send(Component.translatable("option.betterxray.wireframe_opacity", Math.round(config().wireframeOpacity * 100)));
-                    return 1;
-                }))));
+            root.then(onOffNode("slimechunks", () -> config().slimeChunkFinderEnabled, XRayCommands::setSlimeChunks));
+            root.then(onOffNode("cavefind", () -> config().caveFind, XRayCommands::setCaveFind));
+            var wireframe = toggle("wireframe", () -> config().wireframe, Switches::setWireframe);
+            wireframe.then(literal("opacity").then(argument("percent", IntegerArgumentType.integer(10, 100)).executes(c -> {
+                config().wireframeOpacity = IntegerArgumentType.getInteger(c, "percent") / 100f;
+                XRayRenderController.apply();
+                send(Component.translatable("option.betterxray.wireframe_opacity", Math.round(config().wireframeOpacity * 100)));
+                return 1;
+            })));
+            root.then(wireframe);
             // Without an argument it cycles like the button: off -> walls -> all.
             var hideMobs = literal("hidemobs").executes(c -> setHideMobs(config().hideMobs.next()));
             for (var mode : XRayConfig.HideMobs.values())
-                hideMobs.then(literal(mode.name().toLowerCase(java.util.Locale.ROOT)).executes(c -> setHideMobs(mode)));
+                hideMobs.then(literal(mode.name().toLowerCase(Locale.ROOT)).executes(c -> setHideMobs(mode)));
             root.then(hideMobs);
 
             var highlight = toggle("highlight", () -> config().highlightEnabled, Switches::setHighlight);
@@ -143,15 +138,9 @@ public final class XRayCommands {
             root.then(literal("debug").requires(source -> XRayConfigManager.get().debug).executes(c -> debugStatus())
                 .then(literal("on").executes(c -> setDebug(true)))
                 .then(literal("off").executes(c -> setDebug(false)))
-                .then(literal("bounds").executes(c -> setDebugBounds(!DebugMode.bounds()))
-                    .then(literal("on").executes(c -> setDebugBounds(true)))
-                    .then(literal("off").executes(c -> setDebugBounds(false))))
-                .then(literal("sections").executes(c -> setDebugSections(!DebugMode.sections()))
-                    .then(literal("on").executes(c -> setDebugSections(true)))
-                    .then(literal("off").executes(c -> setDebugSections(false))))
-                .then(literal("hud").executes(c -> setDebugHud(!DebugMode.hud()))
-                    .then(literal("on").executes(c -> setDebugHud(true)))
-                    .then(literal("off").executes(c -> setDebugHud(false))))
+                .then(onOffNode("bounds", DebugMode::bounds, XRayCommands::setDebugBounds))
+                .then(onOffNode("sections", DebugMode::sections, XRayCommands::setDebugSections))
+                .then(onOffNode("hud", DebugMode::hud, XRayCommands::setDebugHud))
                 .then(literal("stats").executes(c -> debugStats()))
                 .then(literal("clear").executes(c -> clearDebug())));
             return root;
@@ -169,13 +158,17 @@ public final class XRayCommands {
             parent.then(literal("clear").executes(c -> clear(highlight)));
         }
 
-        /** {@code name} toggles, {@code name on} / {@code name off} set the switch. */
         /** {@code name}, {@code name on} and {@code name off}; {@code set} returns the feedback. */
         private LiteralArgumentBuilder<S> toggle(String name, BooleanSupplier get, Function<Boolean, Component> set) {
+            return onOffNode(name, get, value -> setSwitch(value, set));
+        }
+
+        /** {@code name} toggles, {@code name on} / {@code name off} set the switch; {@code set} returns the command result. */
+        private LiteralArgumentBuilder<S> onOffNode(String name, BooleanSupplier get, ToIntFunction<Boolean> set) {
             return literal(name)
-                .executes(c -> setSwitch(!get.getAsBoolean(), set))
-                .then(literal("on").executes(c -> setSwitch(true, set)))
-                .then(literal("off").executes(c -> setSwitch(false, set)));
+                .executes(c -> set.applyAsInt(!get.getAsBoolean()))
+                .then(literal("on").executes(c -> set.applyAsInt(true)))
+                .then(literal("off").executes(c -> set.applyAsInt(false)));
         }
     }
 
@@ -188,11 +181,9 @@ public final class XRayCommands {
         return 0;
     }
 
-
     private static int setSlimeChunks(boolean value) {
-        if (Minecraft.getInstance().getSingleplayerServer() == null)
-            return fail(Component.translatable("command.betterxray.help.slime_chunks"));
-        return setSwitch(value, Switches::setSlimeChunks);
+        Component blocked = Switches.slimeChunksBlocked();
+        return blocked != null ? fail(blocked) : setSwitch(value, Switches::setSlimeChunks);
     }
 
     private static int setCaveFind(boolean value) {
@@ -394,12 +385,11 @@ public final class XRayCommands {
     }
 
     private static int renamePreset(String name) {
-        String trimmed = name.trim();
-        if (trimmed.isEmpty()) return fail(Component.translatable("command.betterxray.invalid", name));
-        if (trimmed.length() > XRayConfig.MAX_PRESET_NAME_LENGTH) trimmed = trimmed.substring(0, XRayConfig.MAX_PRESET_NAME_LENGTH);
-        config().getActivePreset().name = trimmed;
+        String clean = XRayConfig.sanitizePresetName(name);
+        if (clean == null) return fail(Component.translatable("command.betterxray.invalid", name));
+        config().getActivePreset().name = clean;
         XRayConfigManager.save();
-        send(Component.translatable("message.betterxray.preset", trimmed));
+        send(Component.translatable("message.betterxray.preset", clean));
         return 1;
     }
 
@@ -508,8 +498,6 @@ public final class XRayCommands {
     }
 
     private static String millis(long nanos) { return String.format(Locale.ROOT, "%.2f", nanos / 1_000_000.0); }
-
-    private static int setWireframe(boolean value) { return setSwitch(value, Switches::setWireframe); }
 
     // ---- overview ----
 

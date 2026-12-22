@@ -2,18 +2,16 @@ package dev.betterxray.gui;
 
 import dev.betterxray.compat.Mc;
 import dev.betterxray.config.XRayConfigManager;
-import dev.betterxray.render.HighlightCache;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-//? if >=1.21.11 {
-import net.minecraft.client.gui.components.ScrollableLayout;
-//?}
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
+import java.util.List;
 import static dev.betterxray.gui.Labels.state;
 
 /**
@@ -22,8 +20,7 @@ import static dev.betterxray.gui.Labels.state;
  * the range slider joins the toggle row. If a window is too small even for that, the controls
  * above the search field scroll so the list, search and Done button stay usable.
  */
-public final class HighlightScreen extends Screen {
-    private static final int DONE_MAX_WIDTH = 200;
+public final class HighlightScreen extends PanelScreen {
     /** Minimum width of each cell when the toggles and range slider share one row. */
     private static final int MERGED_CELL_MIN_WIDTH = 150;
 
@@ -64,36 +61,12 @@ public final class HighlightScreen extends Screen {
         } else {
             // Tiny window: scroll the settings, keep search, list and Done in place.
             controls = buildControls(Math.max(40, contentWidth - 2 * GuiLayout.SCROLLBAR_RESERVE), m);
-            //? if >=1.21.11 {
-            var scroll = new ScrollableLayout(minecraft, controls, Math.max(GuiLayout.BUTTON_HEIGHT, controlsSpace));
-            // 1.21.11's constructor does not keep the max height; arrangeElements() would collapse the viewport to 0.
-            //? if <26.1
-            /*scroll.setMaxHeight(Math.max(GuiLayout.BUTTON_HEIGHT, controlsSpace));*/
-            scroll.arrangeElements();
-            //?} else {
-            /*var scroll = new ScrollArea(controls, Math.max(GuiLayout.BUTTON_HEIGHT, controlsSpace));
-            *///?}
-            scroll.setPosition((width - scroll.getWidth()) / 2, top);
-            //? if >=1.21.11 {
-            scroll.visitWidgets(this::addRenderableWidget);
-            //?} else {
-            /*addRenderableWidget(scroll);
-            *///?}
-            y = top + scroll.getHeight() + m.rowGap;
+            y = top + addScrolling(controls, Math.max(GuiLayout.BUTTON_HEIGHT, controlsSpace), top).height() + m.rowGap;
         }
 
-        search = new EditBox(font, 0, 0, 0, GuiLayout.BUTTON_HEIGHT, Component.translatable("screen.betterxray.search_blocks"));
-        search.setHint(Component.translatable("screen.betterxray.search_blocks"));
-        search.setMaxLength(200);
-        search.setValue(query);
-        var filter = Button.builder(filterLabel(), b -> {
-            selectedOnly = !selectedOnly;
-            b.setMessage(filterLabel());
-            refresh();
-        }).build();
-        y = ListScreens.searchRow(left, y, contentWidth, search, filter) + ListScreens.listGap(m);
-        addRenderableWidget(search);
-        addRenderableWidget(filter);
+        search = ListScreens.searchField(font, "screen.betterxray.search_blocks", "screen.betterxray.search_blocks", query);
+        var filter = GuiLayout.cycleButton(this::filterLabel, () -> { selectedOnly = !selectedOnly; refresh(); }).build();
+        y = ListScreens.searchRow(left, y, contentWidth, search, filter, this::addRenderableWidget) + ListScreens.listGap(m);
 
         list = addRenderableWidget(new BlockListWidget(minecraft, contentWidth, Math.max(0, footerY - ListScreens.listGap(m) - y),
             y, this::selectionChanged, true, ListScreens.rowHeight(m),
@@ -102,9 +75,7 @@ public final class HighlightScreen extends Screen {
         search.setResponder(value -> { query = value; refresh(); });
         refresh();
         list.setScrollAmount(scroll);
-        int doneWidth = Math.min(DONE_MAX_WIDTH, contentWidth);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds((width - doneWidth) / 2, footerY, doneWidth, GuiLayout.BUTTON_HEIGHT).build());
+        addRenderableWidget(GuiLayout.doneButton(this, footerY, contentWidth));
         setInitialFocus(search);
     }
 
@@ -112,54 +83,39 @@ public final class HighlightScreen extends Screen {
     private GuiLayout.Panel buildControls(int width, GuiLayout m) {
         var config = XRayConfigManager.get();
         var panel = new GuiLayout.Panel(width);
-        var highlight = Button.builder(state("option.betterxray.highlight", config.highlightEnabled), b -> {
+        var highlight = GuiLayout.stateButton("option.betterxray.highlight", () -> config.highlightEnabled, () -> {
             config.highlightEnabled = !config.highlightEnabled;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.highlight", config.highlightEnabled));
         }).build();
-        var tracers = Button.builder(state("option.betterxray.tracers", config.tracersEnabled), b -> {
+        var tracers = GuiLayout.stateButton("option.betterxray.tracers", () -> config.tracersEnabled, () -> {
             config.tracersEnabled = !config.tracersEnabled;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.tracers", config.tracersEnabled));
         }).build();
-        var toggles = new java.util.ArrayList<AbstractWidget>(java.util.List.of(highlight, tracers));
-        var toggleKeys = new java.util.ArrayList<>(java.util.List.of("option.betterxray.highlight", "option.betterxray.tracers"));
+        var toggles = new ArrayList<AbstractWidget>(List.of(highlight, tracers));
+        var toggleKeys = new ArrayList<>(List.of("option.betterxray.highlight", "option.betterxray.tracers"));
         toggleKeys.add("option.betterxray.group_veins");
-        var veins = Button.builder(state("option.betterxray.group_veins", config.groupVeins), b -> {
+        var veins = GuiLayout.stateButton("option.betterxray.group_veins", () -> config.groupVeins, () -> {
             config.groupVeins = !config.groupVeins;
             XRayConfigManager.save();
-            b.setMessage(state("option.betterxray.group_veins", config.groupVeins));
         }).build();
-        veins.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("tooltip.betterxray.group_veins")));
+        veins.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.group_veins")));
         toggles.add(veins);
         var channels = new AbstractWidget[3];
         for (int channel = 0; channel < 3; channel++) {
-            final int index = channel;
-            int shift = 16 - 8 * channel;
-            int value = (config.highlightColor >> shift) & 255;
-            channels[channel] = new AbstractSliderButton(0, 0, 0, GuiLayout.BUTTON_HEIGHT, Component.empty(), value / 255.0) {
-                { updateMessage(); }
-                @Override protected void updateMessage() {
-                    setMessage(Component.translatable("option.betterxray.color." + index, (int)Math.round(this.value * 255)));
-                }
-                @Override protected void applyValue() {
-                    int component = (int)Math.round(this.value * 255);
-                    config.highlightColor = (config.highlightColor & ~(255 << shift)) | (component << shift);
-                }
-            };
+            channels[channel] = new ColorSlider(0, channel, () -> config.highlightColor, value -> config.highlightColor = value);
         }
         var range = RangeSlider.highlight(minecraft.options.renderDistance().get());
-        range.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("tooltip.betterxray.range")));
+        range.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.range")));
         var colorLabel = new ColorLabel(width);
         // Per-block colors: the reset button shares the range row.
-        var extras = new java.util.ArrayList<AbstractWidget>();
+        var extras = new ArrayList<AbstractWidget>();
         var reset = Button.builder(resetColorsLabel(), b -> {
             config.highlightBlockColors.clear();
             XRayConfigManager.save();
             b.setMessage(resetColorsLabel());
             b.active = false;
         }).build();
-        reset.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("tooltip.betterxray.highlight_reset_colors")));
+        reset.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.highlight_reset_colors")));
         reset.active = !config.highlightBlockColors.isEmpty();
         extras.add(reset);
         // Copies every block and tag of the active X-Ray preset into the highlight list.
@@ -172,7 +128,7 @@ public final class HighlightScreen extends Screen {
             b.setMessage(importPresetLabel());
             b.active = missingPresetEntries() > 0;
         }).build();
-        fromPreset.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+        fromPreset.setTooltip(Tooltip.create(
             Component.translatable("tooltip.betterxray.highlight_from_preset", config.getActivePreset().name)));
         fromPreset.active = missingPresetEntries() > 0;
         extras.add(fromPreset);
@@ -181,8 +137,8 @@ public final class HighlightScreen extends Screen {
         int toggleCell = (width - (toggles.size() - 1) * GuiLayout.CELL_GAP) / toggles.size();
         boolean splitToggles = toggles.size() > 2
             && !toggleKeys.stream().allMatch(key -> font.width(state(key, false)) + 8 <= toggleCell);
-        var firstRow = new java.util.ArrayList<>(splitToggles ? toggles.subList(0, 2) : toggles);
-        var rangeRow = new java.util.ArrayList<AbstractWidget>(java.util.List.of(range));
+        var firstRow = new ArrayList<>(splitToggles ? toggles.subList(0, 2) : toggles);
+        var rangeRow = new ArrayList<AbstractWidget>(List.of(range));
         rangeRow.addAll(extras);
         int cells = firstRow.size() + rangeRow.size();
         boolean mergeRange = !splitToggles && m.compact && (width - (cells - 1) * GuiLayout.CELL_GAP) / cells >= MERGED_CELL_MIN_WIDTH;

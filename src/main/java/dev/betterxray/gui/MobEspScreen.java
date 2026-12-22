@@ -62,19 +62,10 @@ public final class MobEspScreen extends Screen {
         var metrics = ListScreens.metrics(height, font, GuiLayout.BUTTON_HEIGHT + GuiLayout.NORMAL.rowGap);
         titleY = ListScreens.titleY(metrics);
         int y = ListScreens.controlsTop(metrics, font);
-        var search = new EditBox(font, 0, 0, 0, GuiLayout.BUTTON_HEIGHT, Component.translatable("screen.betterxray.search"));
-        search.setHint(Component.translatable(itemsOnly ? "screen.betterxray.search_item"
-            : "screen.betterxray.search_mob_item"));
-        search.setMaxLength(200);
-        search.setValue(query);
-        var filter = Button.builder(filterLabel(), b -> {
-            enabledOnly = !enabledOnly;
-            b.setMessage(filterLabel());
-            refresh();
-        }).build();
-        y = ListScreens.searchRow(left, y, contentWidth, search, filter) + ListScreens.listGap(metrics);
-        addRenderableWidget(search);
-        addRenderableWidget(filter);
+        var search = ListScreens.searchField(font, "screen.betterxray.search",
+            itemsOnly ? "screen.betterxray.search_item" : "screen.betterxray.search_mob_item", query);
+        var filter = GuiLayout.cycleButton(this::filterLabel, () -> { enabledOnly = !enabledOnly; refresh(); }).build();
+        y = ListScreens.searchRow(left, y, contentWidth, search, filter, this::addRenderableWidget) + ListScreens.listGap(metrics);
         int footerY = ListScreens.footerY(metrics, height);
         if (itemsOnly) {
             initItemFooter(contentWidth, left, y, footerY, metrics);
@@ -87,11 +78,10 @@ public final class MobEspScreen extends Screen {
         var range = RangeSlider.esp();
         range.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_range")));
         int rangeY = footerY - GuiLayout.BUTTON_HEIGHT - metrics.rowGap;
-        var far = Button.builder(farLabel(), b -> {
+        var far = GuiLayout.stateButton("button.betterxray.esp_full_view_distance", () -> XRayConfigManager.get().mobEspFullViewDistance, () -> {
             var config = XRayConfigManager.get();
             config.mobEspFullViewDistance = !config.mobEspFullViewDistance;
             XRayConfigManager.save();
-            b.setMessage(farLabel());
         }).build();
         far.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_full_view_distance")));
         GuiLayout.row((width - footerWidth) / 2, rangeY, footerWidth, range, far);
@@ -110,19 +100,17 @@ public final class MobEspScreen extends Screen {
             } else COLLAPSED.clear();
             refresh();
         }).build();
-        var master = Button.builder(masterLabel(), b -> {
+        var master = GuiLayout.stateButton("button.betterxray.esp_master", () -> XRayConfigManager.get().mobEspEnabled, () -> {
             var config = XRayConfigManager.get();
             config.mobEspEnabled = !config.mobEspEnabled;
             XRayConfigManager.save();
-            b.setMessage(masterLabel());
         }).build();
         master.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_master")));
-        var done = Button.builder(Component.translatable("gui.done"), b -> onClose()).build();
-        var tracers = Button.builder(tracersLabel(), b -> {
+        var done = GuiLayout.doneButton(this).build();
+        var tracers = GuiLayout.stateButton("button.betterxray.esp_tracers_master", () -> XRayConfigManager.get().mobEspTracersEnabled, () -> {
             var config = XRayConfigManager.get();
             config.mobEspTracersEnabled = !config.mobEspTracersEnabled;
             XRayConfigManager.save();
-            b.setMessage(tracersLabel());
         }).build();
         tracers.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_tracers_master")));
         GuiLayout.row((width - footerWidth) / 2, footerY, footerWidth, master, tracers, collapseButton, done);
@@ -145,7 +133,7 @@ public final class MobEspScreen extends Screen {
         var defaults = Button.builder(Component.translatable("button.betterxray.esp_item_link"),
             b -> Mc.setScreen(minecraft, new MobEspSettingsScreen(this, Mc.entityType(XRayConfig.ITEM_ENTITY)))).build();
         defaults.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_item_link")));
-        var done = Button.builder(Component.translatable("gui.done"), b -> onClose()).build();
+        var done = GuiLayout.doneButton(this).build();
         GuiLayout.row((width - footerWidth) / 2, footerY, footerWidth, defaults, done);
         addRenderableWidget(defaults);
         addRenderableWidget(done);
@@ -154,15 +142,6 @@ public final class MobEspScreen extends Screen {
     private Component filterLabel() {
         if (itemsOnly) return Component.translatable(enabledOnly ? "button.betterxray.esp_items_enabled" : "button.betterxray.all_items");
         return Component.translatable(enabledOnly ? "button.betterxray.esp_selected" : "button.betterxray.all_mobs");
-    }
-    private static Component tracersLabel() {
-        return Labels.state("button.betterxray.esp_tracers_master", XRayConfigManager.get().mobEspTracersEnabled);
-    }
-    private static Component farLabel() {
-        return Labels.state("button.betterxray.esp_full_view_distance", XRayConfigManager.get().mobEspFullViewDistance);
-    }
-    private static Component masterLabel() {
-        return Labels.state("button.betterxray.esp_master", XRayConfigManager.get().mobEspEnabled);
     }
     private static Component collapseLabel() {
         return Component.translatable(COLLAPSED.isEmpty() ? "button.betterxray.collapse_all" : "button.betterxray.expand_all");
@@ -270,7 +249,7 @@ public final class MobEspScreen extends Screen {
             setScrollAmount(previous);
         }
 
-        public abstract sealed class Row extends ListEntry<Row> permits GroupRow, MobRow, ItemRow {
+        public abstract sealed class Row extends ListEntry<Row> permits GroupRow, TargetRow {
             /** Left edge of the ESP toggle drawn at the right end of the row. */
             int toggleLeft() { return contentRight() - toggleWidth - 2; }
             boolean overToggle(double mouseX) { return mouseX >= toggleLeft(); }
@@ -370,29 +349,117 @@ public final class MobEspScreen extends Screen {
             }
         }
 
-        public final class MobRow extends Row {
-            private final EntityType<?> type;
-            private final MobEspGroup group;
+        /** A row for one mob type or item: color square, name, ID, where its settings come from and the toggle. */
+        public abstract sealed class TargetRow extends Row permits MobRow, ItemRow {
+            final MobEspGroup group;
             final String id;
             final Component name;
             /** Lower-case display name, computed once for sorting and searching. */
             final String searchName;
-            /** Item rows below the dropped-item row; empty for every other mob. */
-            final List<ItemRow> items = new ArrayList<>();
 
-            MobRow(EntityType<?> type, MobEspGroup group) {
-                this.type = type;
+            TargetRow(MobEspGroup group, String id, Component name) {
                 this.group = group;
-                id = MobEspRenderer.id(type);
-                name = type.getDescription();
+                this.id = id;
+                this.name = name;
                 searchName = name.getString().toLowerCase(Locale.ROOT);
             }
 
             public String id() { return id; }
-            public MobEspGroup group() { return group; }
-            public boolean enabled() { return XRayConfigManager.get().espEnabled(id, group); }
-            private boolean customized() { var own = XRayConfigManager.get().mobEsp.get(id); return own != null && !own.isEmpty(); }
+            public abstract boolean enabled();
+            /** The own override entry, or {@code null}. */
+            abstract XRayConfig.MobEspSettings own();
+            private boolean customized() { var own = own(); return own != null && !own.isEmpty(); }
             boolean matches(String needle) { return id.contains(needle) || searchName.contains(needle); }
+            private String sourceKey() {
+                if (customized()) return "label.betterxray.esp_custom";
+                return this instanceof ItemRow ? "label.betterxray.esp_from_item" : "label.betterxray.esp_from_group";
+            }
+
+            abstract int color();
+            abstract XRayConfig.EspStyle style();
+            abstract boolean tracer();
+            abstract MobEspSettingsScreen settingsScreen();
+            /** Left edge of the color square. */
+            abstract int left();
+            /** Draws what precedes the text; returns the text's offset from {@link #left()}. */
+            abstract int drawIcon(GuiGraphicsExtractor g);
+            /** Further details at the end of the second line. */
+            String extraInfo() { return ""; }
+            abstract String toggleTooltip();
+
+            /** Flips the effective state; an override is only kept when it differs from what it follows. */
+            @Override void toggle() {
+                XRayConfigManager.get().setEspEnabled(id, group, this instanceof ItemRow, !enabled());
+                rowChanged();
+            }
+            @Override void open() {
+                scroll = GuiLayout.scrollAmount(MobList.this);
+                Mc.setScreen(minecraft, settingsScreen());
+            }
+            @Override public Component getNarration() {
+                return Component.literal(name.getString() + ", " + id + ", ").append(toggleLabel(enabled()))
+                    .append(", ").append(Component.translatable(sourceKey()));
+            }
+            @Override protected boolean keyInput(Keys keys) {
+                if (keys.selection()) { open(); return true; }
+                return false;
+            }
+            @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {
+                var font = minecraft.font;
+                int x = left(), y = contentY();
+                boolean enabled = enabled();
+                int color = color();
+                if (enabled) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
+                boolean twoLines = contentHeight() >= 24;
+                int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
+                g.fill(x + 4, contentYMiddle() - 5, x + 14, contentYMiddle() + 5, color);
+                if (style() == XRayConfig.EspStyle.BOX)
+                    g.outline(x + 2, contentYMiddle() - 7, 14, 14, 0xffffffff);
+                int textX = x + drawIcon(g), textWidth = Math.max(0, toggleLeft() - textX - 4);
+                if (twoLines) {
+                    g.text(font, font.plainSubstrByWidth(name.getString(), textWidth), textX, textY, 0xffffffff);
+                    String second = id + "  ·  " + Component.translatable(sourceKey()).getString();
+                    if (tracer())
+                        second += "  ·  " + Component.translatable("label.betterxray.esp_tracer").getString();
+                    second += extraInfo();
+                    g.text(font, font.plainSubstrByWidth(second, textWidth), textX, textY + 13, 0xffaaaaaa);
+                } else {
+                    g.text(font, font.plainSubstrByWidth(name.getString() + "  " + id, textWidth), textX, textY, 0xffffffff);
+                }
+                boolean overToggle = hovered && overToggle(mx);
+                drawToggle(g, enabled, color, overToggle);
+                if (hovered && overToggle) tooltip(g, Component.translatable(toggleTooltip()), mx, my);
+            }
+        }
+
+        public final class MobRow extends TargetRow {
+            private final EntityType<?> type;
+            /** Item rows below the dropped-item row; empty for every other mob. */
+            final List<ItemRow> items = new ArrayList<>();
+
+            MobRow(EntityType<?> type, MobEspGroup group) {
+                super(group, MobEspRenderer.id(type), type.getDescription());
+                this.type = type;
+            }
+
+            public MobEspGroup group() { return group; }
+            @Override public boolean enabled() { return XRayConfigManager.get().espEnabled(id, group); }
+            @Override XRayConfig.MobEspSettings own() { return XRayConfigManager.get().mobEsp.get(id); }
+            @Override int color() { return XRayConfigManager.get().espColor(id, group); }
+            @Override XRayConfig.EspStyle style() { return XRayConfigManager.get().espStyle(id, group); }
+            @Override boolean tracer() { return XRayConfigManager.get().espTracer(id, group); }
+            @Override MobEspSettingsScreen settingsScreen() { return new MobEspSettingsScreen(MobEspScreen.this, type); }
+            @Override int left() { return contentX() + INDENT; }
+            @Override int drawIcon(GuiGraphicsExtractor g) {
+                if (hasItems()) g.text(minecraft.font, "▶", contentX() + 1, contentYMiddle() - 4, 0xffdddddd);
+                return 22;
+            }
+            @Override String extraInfo() {
+                return hasItems() ? "  ·  " + Component.translatable("label.betterxray.esp_item_count", enabledItems(), items.size()).getString() : "";
+            }
+            @Override String toggleTooltip() {
+                return hasItems() ? "tooltip.betterxray.esp_item_entity_toggle" : "tooltip.betterxray.esp_mob_toggle";
+            }
 
             public boolean hasItems() { return !items.isEmpty(); }
             public List<ItemRow> items() { return Collections.unmodifiableList(items); }
@@ -434,78 +501,25 @@ public final class MobEspScreen extends Screen {
                 }
                 return super.primaryClick(mouseX, mouseY);
             }
-            @Override void toggle() {
-                XRayConfigManager.get().setEspEnabled(id, group, false, !enabled());
-                rowChanged();
-            }
-            @Override void open() {
-                scroll = GuiLayout.scrollAmount(MobList.this);
-                Mc.setScreen(minecraft, new MobEspSettingsScreen(MobEspScreen.this, type));
-            }
-            @Override public Component getNarration() {
-                return Component.literal(name.getString() + ", " + id + ", ").append(toggleLabel(enabled()))
-                    .append(", ").append(Component.translatable(customized() ? "label.betterxray.esp_custom" : "label.betterxray.esp_from_group"));
-            }
             @Override protected boolean keyInput(Keys keys) {
-                if (keys.selection()) { open(); return true; }
                 if (hasItems() && keys.right()) { openItems(); return true; }
-                return false;
-            }
-            @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {
-                var font = minecraft.font;
-                var config = XRayConfigManager.get();
-                int x = contentX() + INDENT, y = contentY();
-                boolean enabled = enabled();
-                int color = config.espColor(id, group);
-                if (hasItems()) g.text(font, "▶", contentX() + 1, contentYMiddle() - 4, 0xffdddddd);
-                if (enabled) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
-                boolean twoLines = contentHeight() >= 24;
-                int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
-                g.fill(x + 4, contentYMiddle() - 5, x + 14, contentYMiddle() + 5, color);
-                if (config.espStyle(id, group) == XRayConfig.EspStyle.BOX)
-                    g.outline(x + 2, contentYMiddle() - 7, 14, 14, 0xffffffff);
-                int textX = x + 22, textWidth = Math.max(0, toggleLeft() - textX - 4);
-                String source = Component.translatable(customized() ? "label.betterxray.esp_custom" : "label.betterxray.esp_from_group").getString();
-                if (twoLines) {
-                    g.text(font, font.plainSubstrByWidth(name.getString(), textWidth), textX, textY, 0xffffffff);
-                    String second = id + "  ·  " + source;
-                    if (config.espTracer(id, group))
-                        second += "  ·  " + Component.translatable("label.betterxray.esp_tracer").getString();
-                    if (hasItems())
-                        second += "  ·  " + Component.translatable("label.betterxray.esp_item_count", enabledItems(), items.size()).getString();
-                    g.text(font, font.plainSubstrByWidth(second, textWidth), textX, textY + 13, 0xffaaaaaa);
-                } else {
-                    g.text(font, font.plainSubstrByWidth(name.getString() + "  " + id, textWidth), textX, textY, 0xffffffff);
-                }
-                boolean overToggle = hovered && overToggle(mx);
-                drawToggle(g, enabled, color, overToggle);
-                if (hovered && overToggle) tooltip(g, Component.translatable(hasItems()
-                    ? "tooltip.betterxray.esp_item_entity_toggle" : "tooltip.betterxray.esp_mob_toggle"), mx, my);
+                return super.keyInput(keys);
             }
         }
 
         /** One item below Objects → Item; its settings follow the dropped-item entity unless overridden. */
-        public final class ItemRow extends Row {
+        public final class ItemRow extends TargetRow {
             private final Item item;
-            final String id;
-            final Component name;
-            /** Lower-case display name, computed once for sorting and searching. */
-            final String searchName;
             private ItemStack icon;
 
             ItemRow(Item item) {
+                super(MobEspGroup.OBJECTS, MobEspRenderer.itemId(item), Component.translatable(item.getDescriptionId()));
                 this.item = item;
-                id = MobEspRenderer.itemId(item);
-                name = Component.translatable(item.getDescriptionId());
-                searchName = name.getString().toLowerCase(Locale.ROOT);
             }
 
-            public String id() { return id; }
-            public boolean enabled() { return XRayConfigManager.get().itemEspEnabled(id); }
-            private XRayConfig.MobEspSettings own() { return XRayConfigManager.get().itemEsp.get(id); }
-            private boolean customized() { var own = own(); return own != null && !own.isEmpty(); }
+            @Override public boolean enabled() { return XRayConfigManager.get().itemEspEnabled(id); }
+            @Override XRayConfig.MobEspSettings own() { return XRayConfigManager.get().itemEsp.get(id); }
             boolean explicitlyEnabled() { var own = own(); return own != null && Boolean.TRUE.equals(own.enabled); }
-            boolean matches(String needle) { return id.contains(needle) || searchName.contains(needle); }
 
             /** Without a world (Mod Menu on the title screen) item components are unbound; no icon then. */
             private ItemStack icon() {
@@ -521,52 +535,17 @@ public final class MobEspScreen extends Screen {
                 return icon;
             }
 
-            /** Flips the effective state; an override is only kept when it differs from the item entity. */
-            @Override void toggle() {
-                XRayConfigManager.get().setEspEnabled(id, MobEspGroup.OBJECTS, true, !enabled());
-                rowChanged();
-            }
-            @Override void open() {
-                scroll = GuiLayout.scrollAmount(MobList.this);
-                Mc.setScreen(minecraft, new MobEspSettingsScreen(MobEspScreen.this, item));
-            }
-            @Override public Component getNarration() {
-                return Component.literal(name.getString() + ", " + id + ", ").append(toggleLabel(enabled()))
-                    .append(", ").append(Component.translatable(customized() ? "label.betterxray.esp_custom" : "label.betterxray.esp_from_item"));
-            }
-            @Override protected boolean keyInput(Keys keys) {
-                if (keys.selection()) { open(); return true; }
-                return false;
-            }
-            @Override public void extractContent(GuiGraphicsExtractor g, int mx, int my, boolean hovered, float delta) {
-                var font = minecraft.font;
-                var config = XRayConfigManager.get();
-                int x = contentX() + (itemsOnly ? 0 : 2 * INDENT), y = contentY();
-                boolean enabled = enabled();
-                int color = config.itemEspColor(id);
-                if (enabled) GlassTheme.rowTint(g, x, y, contentRight(), contentBottom(), 0x38ae65);
-                boolean twoLines = contentHeight() >= 24;
-                int textY = y + Math.max(0, (contentHeight() - (twoLines ? 22 : 9)) / 2);
-                g.fill(x + 4, contentYMiddle() - 5, x + 14, contentYMiddle() + 5, color);
-                if (config.itemEspStyle(id) == XRayConfig.EspStyle.BOX)
-                    g.outline(x + 2, contentYMiddle() - 7, 14, 14, 0xffffffff);
+            @Override int color() { return XRayConfigManager.get().itemEspColor(id); }
+            @Override XRayConfig.EspStyle style() { return XRayConfigManager.get().itemEspStyle(id); }
+            @Override boolean tracer() { return XRayConfigManager.get().itemEspTracer(id); }
+            @Override MobEspSettingsScreen settingsScreen() { return new MobEspSettingsScreen(MobEspScreen.this, item); }
+            @Override int left() { return contentX() + (itemsOnly ? 0 : 2 * INDENT); }
+            @Override int drawIcon(GuiGraphicsExtractor g) {
                 ItemStack stack = icon();
-                if (!stack.isEmpty()) g.item(stack, x + 20, contentYMiddle() - 8);
-                int textX = x + 40, textWidth = Math.max(0, toggleLeft() - textX - 4);
-                String source = Component.translatable(customized() ? "label.betterxray.esp_custom" : "label.betterxray.esp_from_item").getString();
-                if (twoLines) {
-                    g.text(font, font.plainSubstrByWidth(name.getString(), textWidth), textX, textY, 0xffffffff);
-                    String second = id + "  ·  " + source;
-                    if (config.itemEspTracer(id))
-                        second += "  ·  " + Component.translatable("label.betterxray.esp_tracer").getString();
-                    g.text(font, font.plainSubstrByWidth(second, textWidth), textX, textY + 13, 0xffaaaaaa);
-                } else {
-                    g.text(font, font.plainSubstrByWidth(name.getString() + "  " + id, textWidth), textX, textY, 0xffffffff);
-                }
-                boolean overToggle = hovered && overToggle(mx);
-                drawToggle(g, enabled, color, overToggle);
-                if (hovered && overToggle) tooltip(g, Component.translatable("tooltip.betterxray.esp_item_toggle"), mx, my);
+                if (!stack.isEmpty()) g.item(stack, left() + 20, contentYMiddle() - 8);
+                return 40;
             }
+            @Override String toggleTooltip() { return "tooltip.betterxray.esp_item_toggle"; }
         }
     }
 }

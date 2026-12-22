@@ -1,10 +1,14 @@
 package dev.betterxray.mixin;
 
 //? if <26.1 {
-/*import dev.betterxray.render.XRayState;
+/*import com.llamalad7.mixinextras.sugar.Local;
+import dev.betterxray.render.XRayState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 // 26.x already scopes the task in FluidOrderMixin.
@@ -23,13 +27,13 @@ public abstract class CaveTaskMixin {
     //? if >=1.21 {
     @Inject(method = COMPILE, at = @At("HEAD"))
     private void xray$beginCave(CallbackInfoReturnable<?> cir,
-            @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.core.SectionPos section) {
+            @Local(argsOnly = true) SectionPos section) {
         XRayState.beginCompile(section);
     }
     //?} else {
-    /^@org.spongepowered.asm.mixin.injection.ModifyVariable(method = COMPILE, at = @At("STORE"), ordinal = 0)
-    private net.minecraft.core.BlockPos xray$origin(net.minecraft.core.BlockPos origin) {
-        XRayState.beginCompile(net.minecraft.core.SectionPos.of(origin));
+    /^@ModifyVariable(method = COMPILE, at = @At("STORE"), ordinal = 0)
+    private BlockPos xray$origin(BlockPos origin) {
+        XRayState.beginCompile(SectionPos.of(origin));
         return origin;
     }
     ^///?}

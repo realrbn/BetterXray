@@ -1,12 +1,15 @@
 package dev.betterxray.render;
 
+import dev.betterxray.compat.Mc;
+import dev.betterxray.compat.Platform;
 import dev.betterxray.config.EspTrackingSnapshot;
 import dev.betterxray.config.MobEspGroup;
 import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
+import dev.betterxray.debug.DebugMode;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.culling.Frustum;
-import dev.betterxray.compat.Mc;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -21,7 +24,6 @@ import org.joml.Quaternionf;
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
 *///?}
@@ -41,6 +43,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -223,12 +228,12 @@ public final class MobEspRenderer {
      * outside the view frustum: a target behind the camera gets a line toward the screen edge.
      * The ESP range and the ESP master switch apply through {@link #settings(Entity)}.
      */
-    public static java.util.List<Tracer> collectTracers(DeltaTracker deltaTracker) {
+    public static List<Tracer> collectTracers(DeltaTracker deltaTracker) {
         var config = XRayConfigManager.get();
         var level = Minecraft.getInstance().level;
-        if (level == null || !config.mobEspEnabled || !config.mobEspTracersEnabled) return java.util.List.of();
+        if (level == null || !config.mobEspEnabled || !config.mobEspTracersEnabled) return List.of();
         var tickRate = level.tickRateManager();
-        var tracers = new java.util.ArrayList<Tracer>();
+        var tracers = new ArrayList<Tracer>();
         for (Entity entity : level.entitiesForRendering()) {
             var setting = settings(entity);
             if (setting == null || !setting.tracer()) continue;
@@ -239,7 +244,7 @@ public final class MobEspRenderer {
     }
 
     /** Always-on-top lines from the screen center, like the block-highlight tracers. */
-    public static void renderTracers(java.util.List<Tracer> tracers, Vec3 start) {
+    public static void renderTracers(List<Tracer> tracers, Vec3 start) {
         lastTracers = tracers.size();
         for (Tracer tracer : tracers) Gizmos.line(start, tracer.target(), tracer.color(), 1.5f).setAlwaysOnTop();
     }
@@ -247,7 +252,7 @@ public final class MobEspRenderer {
 
     //? if >=26.1 {
     /** Render thread only: written while entities are extracted, read when the frame's gizmos are collected. */
-    private static java.util.List<Tracer> frameTracers = java.util.List.of();
+    private static List<Tracer> frameTracers = List.of();
 
     public static void extractTracers(DeltaTracker deltaTracker) { frameTracers = collectTracers(deltaTracker); }
 
@@ -266,16 +271,16 @@ public final class MobEspRenderer {
 
     /** Type and position of each ESP target in the last rendered frame (used by tests). */
     public record RenderedTarget(EntityType<?> type, double x, double y, double z) {}
-    private static final boolean VALIDATION = dev.betterxray.compat.Platform.isModLoaded("betterxray_validation");
+    private static final boolean VALIDATION = Platform.isModLoaded("betterxray_validation");
     private static int lastBoxes;
     public static int lastDrawnBoxes() { return lastBoxes; }
-    private static java.util.List<RenderedTarget> lastRendered = java.util.List.of();
-    public static java.util.List<RenderedTarget> lastRenderedTargets() { return lastRendered; }
+    private static List<RenderedTarget> lastRendered = List.of();
+    public static List<RenderedTarget> lastRenderedTargets() { return lastRendered; }
 
     public static void renderBoxes(Iterable<? extends EntityRenderState> states, Vec3 cameraPos,
                                    Quaternionf orientation, Frustum frustum) {
         // Detailed target positions are only used by diagnostics and validation fixtures.
-        var rendered = VALIDATION || dev.betterxray.debug.DebugMode.enabled() ? new java.util.ArrayList<RenderedTarget>() : null;
+        var rendered = VALIDATION || DebugMode.enabled() ? new ArrayList<RenderedTarget>() : null;
         int boxes = 0;
         for (var state : states) {
             var data = (MobEspRenderState)state;
@@ -290,7 +295,7 @@ public final class MobEspRenderer {
             if (label != null) renderLabel(label, cameraPos, orientation, frustum);
         }
         lastBoxes = boxes;
-        lastRendered = rendered == null ? java.util.List.of() : rendered;
+        lastRendered = rendered == null ? List.of() : rendered;
     }
 
     /**
@@ -340,7 +345,7 @@ public final class MobEspRenderer {
     }
 
     /** One text line whose bottom edge is {@code bottom} pixels above the anchor, on a dark background. */
-    private static void text(Vec3 anchor, Vector3f right, Vector3f up, Vector3f toward, net.minecraft.client.gui.Font font,
+    private static void text(Vec3 anchor, Vector3f right, Vector3f up, Vector3f toward, Font font,
                              String text, float bottom, int color, float px) {
         float half = font.width(text) / 2.0f + 1;
         quad(anchor, right, up, null, -half, bottom, half, bottom + 9, 0x90000000);
@@ -382,8 +387,8 @@ public final class MobEspRenderer {
         Vec3 eye = camera.getPosition();
         MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
         VertexConsumer lines = null;
-        java.util.List<PlayerLabel> labels = new java.util.ArrayList<>();
-        java.util.List<Tracer> tracers = new java.util.ArrayList<>();
+        List<PlayerLabel> labels = new ArrayList<>();
+        List<Tracer> tracers = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             var setting = settings(entity);
             if (setting == null) continue;
@@ -513,6 +518,6 @@ public final class MobEspRenderer {
 
     private static String number(float value) {
         float rounded = Math.round(value * 2) / 2.0f;
-        return rounded == (int)rounded ? Integer.toString((int)rounded) : String.format(java.util.Locale.ROOT, "%.1f", rounded);
+        return rounded == (int)rounded ? Integer.toString((int)rounded) : String.format(Locale.ROOT, "%.1f", rounded);
     }
 }

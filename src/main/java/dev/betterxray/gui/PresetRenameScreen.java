@@ -38,8 +38,8 @@ public final class PresetRenameScreen extends Screen {
     }
 
     private void save() {
-        String value = name.getValue().trim();
-        if (!value.isEmpty()) {
+        String value = XRayConfig.sanitizePresetName(name.getValue());
+        if (value != null) {
             XRayConfigManager.get().presets.get(presetIndex).name = value;
             XRayConfigManager.save();
         }

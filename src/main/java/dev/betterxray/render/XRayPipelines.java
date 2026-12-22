@@ -13,7 +13,6 @@ import com.mojang.blaze3d.platform.PolygonMode;
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
 *///?}
-import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import dev.betterxray.mixin.RenderTypeAccessor;

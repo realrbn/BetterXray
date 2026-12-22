@@ -1,12 +1,12 @@
 package dev.betterxray.update;
 
-import dev.betterxray.compat.Mc;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.betterxray.XRayClient;
+import dev.betterxray.compat.Mc;
 import dev.betterxray.compat.Platform;
+import dev.betterxray.config.XRayConfigManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
@@ -88,7 +88,7 @@ public final class UpdateChecker {
     public static void tick(Minecraft client) {
         if (client.player == null || !client.hasSingleplayerServer()) return;
         // Switched off in the X-Ray menu: no request, and a result that is already pending stays hidden.
-        if (!dev.betterxray.config.XRayConfigManager.get().updateCheckEnabled) return;
+        if (!XRayConfigManager.get().updateCheckEnabled) return;
         if (!started) {
             started = true;
             start();
@@ -111,7 +111,7 @@ public final class UpdateChecker {
      * A local file is read again each time, so edits to it show up when the menu is reopened.
      */
     public static void menuOpened(Minecraft client) {
-        if (!dev.betterxray.config.XRayConfigManager.get().updateCheckEnabled) return;
+        if (!XRayConfigManager.get().updateCheckEnabled) return;
         String url = sourceUrl();
         Path local = localFile(url);
         if (!started) {
@@ -133,8 +133,8 @@ public final class UpdateChecker {
     }
 
     private static void start() {
-        String installed = modVersion("betterxray");
-        String minecraft = modVersion("minecraft");
+        String installed = Platform.modVersion("betterxray");
+        String minecraft = Platform.modVersion("minecraft");
         String url = sourceUrl();
         if (url.isEmpty() || url.equalsIgnoreCase("off")) {
             finish(Result.of(Status.DISABLED, "disabled by -D" + URL_PROPERTY));
@@ -185,7 +185,7 @@ public final class UpdateChecker {
         result = value;
         switch (value.status()) {
             case UPDATE_AVAILABLE -> XRayClient.LOGGER.info("[XRay] Update available: {} (installed {}) {}",
-                value.latest(), modVersion("betterxray"), value.url());
+                value.latest(), Platform.modVersion("betterxray"), value.url());
             case UP_TO_DATE -> XRayClient.LOGGER.info("[XRay] Update check: up to date ({})", value.latest());
             default -> XRayClient.LOGGER.info("[XRay] Update check skipped: {} ({})", value.status(), value.detail());
         }
@@ -404,31 +404,27 @@ public final class UpdateChecker {
         }
     }
 
-    /** "[Better X-Ray: New Version is available. Update on Curseforge]" with a clickable link. */
+    /** "[Better X-Ray: New Version is available. Update on CurseForge]" with a clickable link. */
     public static Component message(Result update) {
-        Component link = Component.literal("Update on Curseforge").withStyle(Style.EMPTY
+        Component link = Component.translatable("message.betterxray.update_link").withStyle(Style.EMPTY
             .withColor(ChatFormatting.AQUA).withUnderlined(true)
             //? if >=1.21.5 {
             .withClickEvent(new ClickEvent.OpenUrl(URI.create(update.url())))
-            .withHoverEvent(new HoverEvent.ShowText(Component.literal(
+            .withHoverEvent(new HoverEvent.ShowText(Component.translatable("message.betterxray.update_versions",
             //?} else {
             /*.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, update.url()))
-            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(
+            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("message.betterxray.update_versions",
             *///?}
-                "Better X-Ray " + update.latest() + " (installed: " + modVersion("betterxray") + ")\n" + update.url()))));
-        return Component.literal("[Better X-Ray: New Version is available. ").withStyle(ChatFormatting.YELLOW)
+                update.latest(), Platform.modVersion("betterxray"), update.url()))));
+        return Component.translatable("message.betterxray.update_available").withStyle(ChatFormatting.YELLOW)
             .append(link).append(Component.literal("]").withStyle(ChatFormatting.YELLOW));
     }
 
     /** "Changelog: …" below the update hint, or {@code null} when the entry has no changelog. */
     public static Component changelogMessage(Result update) {
         if (update.changelog() == null) return null;
-        return Component.literal("Changelog: ").withStyle(ChatFormatting.YELLOW)
+        return Component.translatable("message.betterxray.changelog").withStyle(ChatFormatting.YELLOW)
             .append(Component.literal(update.changelog()).withStyle(ChatFormatting.WHITE));
-    }
-
-    private static String modVersion(String id) {
-        return Platform.modVersion(id);
     }
 
     /** Last update hint shown in chat this session, or {@code null}. */
@@ -440,7 +436,7 @@ public final class UpdateChecker {
      * {@code true}, not read yet, or the update check is switched off.
      */
     public static String menuMessage() {
-        return dev.betterxray.config.XRayConfigManager.get().updateCheckEnabled ? message : null;
+        return XRayConfigManager.get().updateCheckEnabled ? message : null;
     }
     /** Latest check result, or {@code null} while running or before the first singleplayer world. */
     public static Result result() { return result; }

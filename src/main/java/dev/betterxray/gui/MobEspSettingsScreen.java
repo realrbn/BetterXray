@@ -7,21 +7,23 @@ import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.render.MobEspRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * ESP settings of either one {@link MobEspGroup} (defaults for all its mobs), one mob type or one
  * dropped item. A mob's enable switch, style and color can each follow its group
  * ("Group (…)") or override it; an item follows the dropped-item entity ("Item (…)") the same way.
  */
-public final class MobEspSettingsScreen extends Screen {
+public final class MobEspSettingsScreen extends PanelScreen {
     private final Screen parent;
     private final MobEspGroup group;
     /** Entity (or item) registry ID, or {@code null} when this screen edits the group itself. */
@@ -32,7 +34,6 @@ public final class MobEspSettingsScreen extends Screen {
     private Button colorButton;
     private Button groupColorButton;
     private boolean sliderChanged;
-    private final AbstractSliderButton[] channels = new AbstractSliderButton[3];
 
     public MobEspSettingsScreen(Screen parent, EntityType<?> type) {
         super(Component.translatable("screen.betterxray.esp_mob", type.getDescription()));
@@ -63,7 +64,7 @@ public final class MobEspSettingsScreen extends Screen {
 
     private static XRayConfig config() { return XRayConfigManager.get(); }
     private XRayConfig.MobEspGroupSettings groupSettings() { return config().espGroup(group); }
-    private java.util.Map<String, XRayConfig.MobEspSettings> overrides() { return item ? config().itemEsp : config().mobEsp; }
+    private Map<String, XRayConfig.MobEspSettings> overrides() { return item ? config().itemEsp : config().mobEsp; }
     /** The mob's or item's override entry, created on first change and removed again when empty. */
     private XRayConfig.MobEspSettings own() {
         return overrides().computeIfAbsent(id, ignored -> new XRayConfig.MobEspSettings());
@@ -88,10 +89,12 @@ public final class MobEspSettingsScreen extends Screen {
     private boolean tracer() { return effective().tracer(); }
     /** What an override falls back to: the group for a mob, the dropped-item entity for an item. */
     private XRayConfig.EffectiveEsp fallback() { return config().inheritedEsp(group, item); }
-    private boolean inheritsEnabled() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.enabled == null); }
-    private boolean inheritsStyle() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.style == null); }
-    private boolean inheritsTracer() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.tracer == null); }
-    private boolean inheritsColor() { var own = id == null ? null : ownOrNull(); return id != null && (own == null || own.color == null); }
+    /** True when a mob or item has no own value for this setting and follows its fallback. */
+    private boolean inherits(Function<XRayConfig.MobEspSettings, Object> setting) {
+        if (id == null) return false;
+        var own = ownOrNull();
+        return own == null || setting.apply(own) == null;
+    }
 
     public static Component enabledLabel(boolean enabled) {
         return Component.translatable("option.betterxray.esp_enabled", yesNo(enabled));
@@ -107,23 +110,23 @@ public final class MobEspSettingsScreen extends Screen {
     }
 
     private Component enabledButtonLabel() {
-        return Component.translatable("option.betterxray.esp_enabled", inheritsEnabled() ? inherited(yesNo(enabled())) : yesNo(enabled()));
+        return Component.translatable("option.betterxray.esp_enabled", inherits(own -> own.enabled) ? inherited(yesNo(enabled())) : yesNo(enabled()));
     }
     private Component styleLabel() {
-        return Component.translatable("option.betterxray.esp_style", inheritsStyle() ? inherited(styleName(style())) : styleName(style()));
+        return Component.translatable("option.betterxray.esp_style", inherits(own -> own.style) ? inherited(styleName(style())) : styleName(style()));
     }
     private Component tracerLabel() {
-        return Component.translatable("option.betterxray.esp_tracer", inheritsTracer() ? inherited(yesNo(tracer())) : yesNo(tracer()));
+        return Component.translatable("option.betterxray.esp_tracer", inherits(own -> own.tracer) ? inherited(yesNo(tracer())) : yesNo(tracer()));
     }
     private static Component nameLabel() {
         return Component.translatable("option.betterxray.esp_player_name", yesNo(config().playerEspName));
     }
     private static Component healthLabel() {
         return Component.translatable("option.betterxray.esp_player_health",
-            Component.translatable("option.betterxray.esp_health." + config().playerEspHealth.name().toLowerCase(java.util.Locale.ROOT)));
+            Component.translatable("option.betterxray.esp_health." + config().playerEspHealth.name().toLowerCase(Locale.ROOT)));
     }
     private Component colorLabel() {
-        return Component.translatable("option.betterxray.esp_color", inheritsColor() ? inherited(Labels.colorName(color())) : Labels.colorName(color()));
+        return Component.translatable("option.betterxray.esp_color", inherits(own -> own.color) ? inherited(Labels.colorName(color())) : Labels.colorName(color()));
     }
 
     /** Mob overrides of this group's registered mobs (unknown IDs of absent mods are left alone). */
@@ -140,39 +143,7 @@ public final class MobEspSettingsScreen extends Screen {
         return count;
     }
 
-    @Override protected void init() {
-        int panelWidth = GuiLayout.contentWidth(width, 310);
-        var metrics = GuiLayout.COMPACT;
-        titleY = ListScreens.titleY(metrics);
-        var panel = buildControls(panelWidth, metrics);
-        int top = ListScreens.controlsTop(metrics, font);
-        int doneY = ListScreens.footerY(metrics, height);
-        int space = Math.max(GuiLayout.BUTTON_HEIGHT, doneY - metrics.sectionGap - top);
-        if (panel.getHeight() <= space) {
-            panel.setPosition((width - panelWidth) / 2, top);
-            panel.visitWidgets(this::addRenderableWidget);
-        } else {
-            panel = buildControls(Math.max(40, panelWidth - 2 * GuiLayout.SCROLLBAR_RESERVE), metrics);
-            //? if >=1.21.11 {
-            var scroll = new ScrollableLayout(minecraft, panel, space);
-            // 1.21.11's constructor does not keep the max height; arrangeElements() would collapse the viewport to 0.
-            //? if <26.1
-            /*scroll.setMaxHeight(space);*/
-            scroll.arrangeElements();
-            //?} else {
-            /*var scroll = new ScrollArea(panel, space);
-            *///?}
-            scroll.setPosition((width - scroll.getWidth()) / 2, top);
-            //? if >=1.21.11 {
-            scroll.visitWidgets(this::addRenderableWidget);
-            //?} else {
-            /*addRenderableWidget(scroll);
-            *///?}
-        }
-        int doneWidth = Math.min(200, panelWidth);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds((width - doneWidth) / 2, doneY, doneWidth, GuiLayout.BUTTON_HEIGHT).build());
-    }
+    @Override protected void init() { titleY = initColorControls(this::buildControls); }
 
     private GuiLayout.Panel buildControls(int width, GuiLayout metrics) {
         var panel = new GuiLayout.Panel(width);
@@ -191,14 +162,8 @@ public final class MobEspSettingsScreen extends Screen {
             panel.add(groupLink);
         }
         String inheritTooltip = item ? "tooltip.betterxray.esp_item_inherit" : "tooltip.betterxray.esp_mob_inherit";
-        var enabled = Button.builder(enabledButtonLabel(), b -> {
-            cycleEnabled();
-            b.setMessage(enabledButtonLabel());
-        }).build();
-        var style = Button.builder(styleLabel(), b -> {
-            cycleStyle();
-            b.setMessage(styleLabel());
-        }).build();
+        var enabled = GuiLayout.cycleButton(this::enabledButtonLabel, this::cycleEnabled).build();
+        var style = GuiLayout.cycleButton(this::styleLabel, this::cycleStyle).build();
         if (id == null) enabled.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_group_enabled")));
         else {
             enabled.setTooltip(Tooltip.create(Component.translatable(inheritTooltip)));
@@ -212,26 +177,21 @@ public final class MobEspSettingsScreen extends Screen {
         y = GuiLayout.row(0, y, width, enabled) + metrics.rowGap;
         y = GuiLayout.row(0, y, width, style) + metrics.rowGap;
         panel.add(enabled); panel.add(style);
-        var tracer = Button.builder(tracerLabel(), b -> {
-            cycleTracer();
-            b.setMessage(tracerLabel());
-        }).build();
+        var tracer = GuiLayout.cycleButton(this::tracerLabel, this::cycleTracer).build();
         tracer.setTooltip(Tooltip.create(Component.translatable(id == null
             ? "tooltip.betterxray.esp_group_tracer" : inheritTooltip)));
         y = GuiLayout.row(0, y, width, tracer) + metrics.rowGap;
         panel.add(tracer);
         if (group == MobEspGroup.PLAYERS) {
             // Name and health labels apply to all players (group screen and player screen alike).
-            var name = Button.builder(nameLabel(), b -> {
+            var name = GuiLayout.cycleButton(MobEspSettingsScreen::nameLabel, () -> {
                 config().playerEspName = !config().playerEspName;
                 changed();
-                b.setMessage(nameLabel());
             }).build();
             name.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_player_name")));
-            var health = Button.builder(healthLabel(), b -> {
+            var health = GuiLayout.cycleButton(MobEspSettingsScreen::healthLabel, () -> {
                 config().playerEspHealth = config().playerEspHealth.next();
                 changed();
-                b.setMessage(healthLabel());
             }).build();
             health.setTooltip(Tooltip.create(Component.translatable("tooltip.betterxray.esp_player_health")));
             y = GuiLayout.row(0, y, width, name, health) + metrics.rowGap;
@@ -245,39 +205,24 @@ public final class MobEspSettingsScreen extends Screen {
                 changed();
                 rebuildWidgets();
             }).build();
-            groupColorButton.active = !inheritsColor();
+            groupColorButton.active = !inherits(own -> own.color);
             y = GuiLayout.row(0, y, width, colorButton, groupColorButton) + metrics.rowGap;
             panel.add(colorButton); panel.add(groupColorButton);
         } else {
             y = GuiLayout.row(0, y, width, colorButton) + metrics.rowGap;
             panel.add(colorButton);
         }
-        int initial = color();
         for (int channel = 0; channel < 3; channel++) {
-            int shift = 16 - 8 * channel, index = channel;
-            channels[channel] = new AbstractSliderButton(0, 0, width, GuiLayout.BUTTON_HEIGHT, Component.empty(),
-                ((initial >>> shift) & 255) / 255.0) {
-                { updateMessage(); }
-                @Override protected void updateMessage() {
-                    setMessage(Component.translatable("option.betterxray.color." + index, (int)Math.round(value * 255)));
-                }
-                @Override protected void applyValue() {
-                    putColor((color() & ~(255 << shift)) | ((int)Math.round(value * 255) << shift));
-                    sliderChanged = true;
-                    if (colorButton != null) colorButton.setMessage(colorLabel());
-                    if (groupColorButton != null) groupColorButton.active = !inheritsColor();
-                }
-            };
-            y = GuiLayout.row(0, y, width, channels[channel]) + metrics.rowGap;
-            panel.add(channels[channel]);
+            var slider = new ColorSlider(width, channel, this::color, value -> {
+                putColor(value);
+                sliderChanged = true;
+                if (colorButton != null) colorButton.setMessage(colorLabel());
+                if (groupColorButton != null) groupColorButton.active = !inherits(own -> own.color);
+            });
+            y = GuiLayout.row(0, y, width, slider) + metrics.rowGap;
+            panel.add(slider);
         }
-        var preview = new AbstractWidget(0, y, width, 16, Component.translatable("option.betterxray.esp_preview")) {
-            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-                g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), color());
-            }
-            @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
-        };
-        panel.add(preview);
+        panel.add(colorPreview(y, width, "option.betterxray.esp_preview", this::color));
         y += 16;
         if (id == null) {
             int overrides = overrideCount();
@@ -311,25 +256,21 @@ public final class MobEspSettingsScreen extends Screen {
         return panel;
     }
 
-    /** Group: on/off. Mob: Group → opposite of the group → same as the group (explicit) → Group. */
+    /** Override cycle of a mob or item: Group → opposite of the group → same as the group (explicit) → Group. */
+    private static Boolean cycle(Boolean own, boolean fallback) {
+        return own == null ? Boolean.valueOf(!fallback) : own != fallback ? Boolean.valueOf(fallback) : null;
+    }
+
+    /** Group: on/off. Mob or item: {@link #cycle}. */
     private void cycleEnabled() {
         if (id == null) groupSettings().enabled = !groupSettings().enabled;
-        else {
-            var own = own();
-            boolean groupValue = fallback().enabled();
-            own.enabled = own.enabled == null ? Boolean.valueOf(!groupValue) : own.enabled != groupValue ? Boolean.valueOf(groupValue) : null;
-        }
+        else own().enabled = cycle(own().enabled, fallback().enabled());
         changed();
     }
 
-    /** Same cycle as {@link #cycleEnabled()}: Group → opposite → same as the group → Group. */
     private void cycleTracer() {
         if (id == null) groupSettings().tracer = !groupSettings().tracer;
-        else {
-            var own = own();
-            boolean groupValue = fallback().tracer();
-            own.tracer = own.tracer == null ? Boolean.valueOf(!groupValue) : own.tracer != groupValue ? Boolean.valueOf(groupValue) : null;
-        }
+        else own().tracer = cycle(own().tracer, fallback().tracer());
         changed();
     }
 

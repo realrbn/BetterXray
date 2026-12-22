@@ -30,11 +30,15 @@ public final class XRayRenderController {
     /** Preset changes that rebuilt only the affected sections (debug HUD). */
     public static int targetedRebuilds() { return targetedRebuilds; }
     public static void apply() {
+        republish();
+        XRayConfigManager.save();
+    }
+
+    /** Publishes the config as the new snapshot and schedules the rebuilds it needs. */
+    private static void republish() {
         XRayState.Snapshot before = XRayState.get();
         XRayState.publish(XRayConfigManager.get());
-        XRayConfigManager.save();
-        XRayState.Snapshot after = XRayState.get();
-        schedule(before, after);
+        schedule(before, XRayState.get());
     }
 
     /**
@@ -55,18 +59,10 @@ public final class XRayRenderController {
         if (client.level != null && ++tagCheckTicks >= BlockSelection.TAG_CHECK_TICKS) {
             tagCheckTicks = 0;
             // Tags of the active preset are bound on world join and change on data pack reloads.
-            if (XRayState.tagsChanged(XRayConfigManager.get())) {
-                XRayState.Snapshot before = XRayState.get();
-                XRayState.publish(XRayConfigManager.get());
-                schedule(before, XRayState.get());
-            }
+            if (XRayState.tagsChanged(XRayConfigManager.get())) republish();
         }
         // CavePocket resets the player's chamber and requests new meshes on level changes.
-        if (XRayState.setCaveMode(CaveMode.forLevel(client.level))) {
-            XRayState.Snapshot before = XRayState.get();
-            XRayState.publish(XRayConfigManager.get());
-            schedule(before, XRayState.get());
-        }
+        if (XRayState.setCaveMode(CaveMode.forLevel(client.level))) republish();
         if (client.level == null) {
             MobOcclusion.reset();
             changedBlocks.clear();
@@ -125,12 +121,17 @@ public final class XRayRenderController {
         targetedRebuilds++;
         for (LongIterator it = sections.iterator(); it.hasNext(); ) {
             long section = it.nextLong();
-            //? if >=26.1 {
-            client.levelExtractor.setSectionDirty(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
-            //?} else {
-            /*client.levelRenderer.setSectionDirty(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
-            *///?}
+            setSectionDirty(client, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
         }
         return true;
+    }
+
+    /** Queues one section for a rebuild. */
+    static void setSectionDirty(Minecraft client, int x, int y, int z) {
+        //? if >=26.1 {
+        client.levelExtractor.setSectionDirty(x, y, z);
+        //?} else {
+        /*client.levelRenderer.setSectionDirty(x, y, z);
+        *///?}
     }
 }

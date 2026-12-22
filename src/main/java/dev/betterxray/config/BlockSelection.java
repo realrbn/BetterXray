@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -61,7 +62,7 @@ public final class BlockSelection {
     }
 
     /** Parsed tag entries; the GUI asks per visible row and frame (coveringTag). Kept small: entries come from selections and commands. */
-    private static final Map<String, Optional<TagKey<Block>>> TAG_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Optional<TagKey<Block>>> TAG_KEYS = new ConcurrentHashMap<>();
 
     /** Tag of a {@code #namespace:path} entry, or null for block IDs and invalid entries. */
     public static TagKey<Block> tagKey(String entry) {

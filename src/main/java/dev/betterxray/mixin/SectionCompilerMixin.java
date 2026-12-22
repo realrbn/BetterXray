@@ -25,10 +25,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Group;
 
 /^*
- * NeoForge 26.x, Fabric 26.4 and Forge 26.x mesh chunk sections with the vanilla ModelBlockRenderer (Fabric before
- * 26.4 uses Indigo, see IndigoMixin; Fabric API 26.4 ships no renderer API/Indigo yet). Every block's
+ * NeoForge 26.x, Forge 26.x and Fabric 26.4 without Indigo (Fabric API 0.169.0) mesh chunk sections with the
+ * vanilla ModelBlockRenderer (otherwise Fabric uses Indigo, see IndigoMixin and XRayMixinPlugin). Every block's
  * quads pass through a wrapped output after tint and shading: selected quads get full light and opaque
  * colors, deselected quads go into the translucent layer with the configured alpha (or are dropped at
  * 0 %). AO and face culling of selected blocks are handled in ModelBlockRendererMixin. NeoForge's
@@ -56,7 +57,7 @@ public abstract class SectionCompilerMixin {
     private static final String TESSELATE = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V";
 
     //? if forge && >=26.4 {
-    /^@org.spongepowered.asm.mixin.injection.Group(name = "xrayBlockMesh", min = 1, max = 1)
+    /^@Group(name = "xrayBlockMesh", min = 1, max = 1)
     @WrapOperation(method = COMPILE, require = 0, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V"))
     private void xray$vanillaMesh(ModelBlockRenderer renderer, BlockQuadOutput output, float x, float y, float z,
@@ -67,7 +68,7 @@ public abstract class SectionCompilerMixin {
         if (wrapped != null) original.call(renderer, wrapped, x, y, z, level, pos, state, model, seed);
     }
 
-    @org.spongepowered.asm.mixin.injection.Group(name = "xrayBlockMesh", min = 1, max = 1)
+    @Group(name = "xrayBlockMesh", min = 1, max = 1)
     @WrapOperation(method = COMPILE, require = 0, at = @At(value = "INVOKE", target = TESSELATE))
     ^///?} else
     @WrapOperation(method = COMPILE, at = @At(value = "INVOKE", target = TESSELATE))

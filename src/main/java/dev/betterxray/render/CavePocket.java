@@ -112,12 +112,7 @@ public final class CavePocket {
         }
         for (LongIterator it = sections.iterator(); it.hasNext(); ) {
             long section = it.nextLong();
-            int x = SectionPos.x(section), y = SectionPos.y(section), z = SectionPos.z(section);
-            //? if >=26.1 {
-            client.levelExtractor.setSectionDirty(x, y, z);
-            //?} else {
-            /*client.levelRenderer.setSectionDirty(x, y, z);
-            *///?}
+            XRayRenderController.setSectionDirty(client, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
         }
     }
 

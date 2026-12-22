@@ -3,6 +3,7 @@ package dev.betterxray.mixin;
 //? if >=26.1 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.betterxray.render.FluidOrder;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -47,7 +49,7 @@ public abstract class FluidOrderMixin {
     // One section compile: scope of the Cave-Find cache (XRayState.beginCompile).
     @Inject(method = COMPILE, at = @At("HEAD"))
     private void xray$beginCompile(CallbackInfoReturnable<?> cir,
-            @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.core.SectionPos section) {
+            @Local(argsOnly = true) SectionPos section) {
         XRayState.beginCompile(section);
     }
 

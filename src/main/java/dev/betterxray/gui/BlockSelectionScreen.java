@@ -48,16 +48,9 @@ public final class BlockSelectionScreen extends Screen {
         y = GuiLayout.row(left, y, contentWidth, presetButtons) + m.rowGap;
         updatePresetButtons();
 
-        search = new EditBox(font, 0, 0, 0, GuiLayout.BUTTON_HEIGHT, Component.translatable("screen.betterxray.search_blocks"));
-        search.setHint(Component.translatable("screen.betterxray.search_blocks"));
-        search.setMaxLength(200);
-        search.setValue(query);
-        var filter = Button.builder(filterLabel(), b -> {
-            selectedOnly = !selectedOnly; b.setMessage(filterLabel()); refresh();
-        }).build();
-        y = ListScreens.searchRow(left, y, contentWidth, search, filter) + ListScreens.listGap(m);
-        addRenderableWidget(search);
-        addRenderableWidget(filter);
+        search = ListScreens.searchField(font, "screen.betterxray.search_blocks", "screen.betterxray.search_blocks", query);
+        var filter = GuiLayout.cycleButton(this::filterLabel, () -> { selectedOnly = !selectedOnly; refresh(); }).build();
+        y = ListScreens.searchRow(left, y, contentWidth, search, filter, this::addRenderableWidget) + ListScreens.listGap(m);
 
         int footerY = ListScreens.footerY(m, height);
         list = addRenderableWidget(new BlockListWidget(minecraft, contentWidth, Math.max(0, footerY - ListScreens.listGap(m) - y), y,
@@ -71,7 +64,7 @@ public final class BlockSelectionScreen extends Screen {
             XRayRenderController.apply();
             rebuildWidgets();
         }).build();
-        var done = Button.builder(Component.translatable("gui.done"), b -> onClose()).build();
+        var done = GuiLayout.doneButton(this).build();
         var exportPreset = Button.builder(Component.translatable("button.betterxray.export_preset"),
             b -> PresetClipboard.exportPreset(minecraft, config.activePreset))
             .tooltip(Tooltip.create(Component.translatable("tooltip.betterxray.export_preset"))).build();

@@ -14,6 +14,8 @@ import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 *///?}
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The few mod-loader queries the shared code needs. The NeoForge side uses the loading mod list,
@@ -29,7 +31,7 @@ public final class Platform {
     *///?}
 
     /** Answers per mod ID: the installed mods do not change while the game runs (some callers ask per tick). */
-    private static final java.util.Map<String, Boolean> LOADED = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Boolean> LOADED = new ConcurrentHashMap<>();
 
     public static boolean isModLoaded(String id) {
         Boolean known = LOADED.get(id);

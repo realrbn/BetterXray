@@ -88,6 +88,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -116,10 +118,10 @@ public final class XRayClient {
     private static KeyMapping slimeChunksKey;
     private static KeyMapping wireframeKey;
     private static boolean keyMappingsNeedSave;
-    private static final java.util.List<KeyMapping> KEY_MAPPINGS = new java.util.ArrayList<>();
+    private static final List<KeyMapping> KEY_MAPPINGS = new ArrayList<>();
 
     /** All Better X-Ray key mappings. */
-    public static java.util.List<KeyMapping> keyMappings() { return KEY_MAPPINGS; }
+    public static List<KeyMapping> keyMappings() { return KEY_MAPPINGS; }
 
     //? if fabric {
     @Override public void onInitializeClient() {
@@ -270,7 +272,7 @@ public final class XRayClient {
         wireframeKey = registerKey("key.betterxray.wireframe", InputConstants.UNKNOWN.getValue(), category);
         //? if fabric && <1.21.11 {
         /*WorldRenderEvents.LAST.register(XRayClient::renderOverlays);
-        dev.betterxray.render.BlockEntityBuffers.registerShader();
+        BlockEntityBuffers.registerShader();
         *///?}
         return category;
     }
@@ -308,9 +310,8 @@ public final class XRayClient {
         while (espTracersKey.consumeClick()) toggleEspTracers(client);
         while (caveFindKey.consumeClick()) toggleCaveFind(client);
         while (slimeChunksKey.consumeClick()) {
-            feedback(client, client.getSingleplayerServer() == null
-                ? Component.translatable("command.betterxray.help.slime_chunks")
-                : Switches.setSlimeChunks(!XRayConfigManager.get().slimeChunkFinderEnabled));
+            Component blocked = Switches.slimeChunksBlocked();
+            feedback(client, blocked != null ? blocked : Switches.setSlimeChunks(!XRayConfigManager.get().slimeChunkFinderEnabled));
         }
         while (wireframeKey != null && wireframeKey.consumeClick()) toggleWireframe(client);
         HighlightCache.tick(client);
@@ -392,7 +393,7 @@ public final class XRayClient {
         feedback(client, blocked != null ? blocked : Switches.setCaveFind(!XRayConfigManager.get().caveFind));
     }
 
-    public static void addTargetedBlock(net.minecraft.client.Minecraft client) {
+    public static void addTargetedBlock(Minecraft client) {
         if (client.player == null || client.level == null || client.hitResult == null
             || client.hitResult.getType() != HitResult.Type.BLOCK) {
             if (client.player != null) Mc.overlay(client, Component.translatable("message.betterxray.no_block_targeted"));

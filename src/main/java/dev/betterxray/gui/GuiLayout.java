@@ -2,6 +2,7 @@ package dev.betterxray.gui;
 
 import dev.betterxray.config.XRayConfigManager;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 //? if >=1.21.11 {
@@ -11,10 +12,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Spacing metrics shared by the Better X-Ray screens.
@@ -127,8 +131,28 @@ final class GuiLayout {
         *///?}
     }
 
+    /** A button that runs {@code next} on press and then shows the new {@code label}. */
+    static Button.Builder cycleButton(Supplier<Component> label, Runnable next) {
+        return Button.builder(label.get(), b -> { next.run(); b.setMessage(label.get()); });
+    }
+
+    /** An on/off button such as "Fullbright: ON"; {@code flip} changes (and saves) the value. */
+    static Button.Builder stateButton(String key, BooleanSupplier value, Runnable flip) {
+        return cycleButton(() -> Labels.state(key, value.getAsBoolean()), flip);
+    }
+
+    static Button.Builder doneButton(Screen screen) {
+        return Button.builder(Component.translatable("gui.done"), b -> screen.onClose());
+    }
+
+    /** Done button centered at {@code y}, at most 200 px and {@code maxWidth} wide. */
+    static Button doneButton(Screen screen, int y, int maxWidth) {
+        int width = Math.min(200, maxWidth);
+        return doneButton(screen).bounds((screen.width - width) / 2, y, width, BUTTON_HEIGHT).build();
+    }
+
     /** Current scroll offset of a list (renamed in 1.21.4). */
-    static double scrollAmount(net.minecraft.client.gui.components.AbstractSelectionList<?> list) {
+    static double scrollAmount(AbstractSelectionList<?> list) {
         //? if >=1.21.4 {
         return list.scrollAmount();
         //?} else {

@@ -2,6 +2,7 @@ package dev.betterxray.render;
 
 import dev.betterxray.compat.Mc;
 import dev.betterxray.config.BlockSelection;
+import dev.betterxray.config.XRayConfig;
 import dev.betterxray.config.XRayConfigManager;
 import dev.betterxray.debug.DebugMode;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
@@ -71,6 +73,11 @@ public final class HighlightCache {
      * ignored so a later change does not index part of a section the scan dropped as a whole.
      */
     private static final LongSet dense = new LongOpenHashSet();
+    /**
+     * Scanned sections with blocks left out for exceeding {@link #MAX_TOTAL}: the whole section, or a
+     * block placed later. Scanned again once there is room ({@link #retryOverLimit}).
+     */
+    private static final LongSet overLimit = new LongOpenHashSet();
     /** Sections still to scan, nearest first. An entry no longer in {@link #queued} was dropped and is skipped. */
     private static final LongArrayFIFOQueue pending = new LongArrayFIFOQueue();
     private static final LongSet queued = new LongOpenHashSet();
@@ -87,12 +94,10 @@ public final class HighlightCache {
      * stone in the list) is not indexed, which would cost memory and draw time without showing anything useful.
      */
     static final int MAX_PER_SECTION = 512;
-    /** At most this many highlighted blocks in total; further sections are not indexed. */
+    /** At most this many highlighted blocks in total; further sections are not indexed until there is room. */
     static final int MAX_TOTAL = 100_000;
     /** Highlighted blocks currently indexed (sum over {@link #positions}). */
     private static int total;
-    /** A section was left out because of {@link #MAX_PER_SECTION} or {@link #MAX_TOTAL} (debug HUD). */
-    private static boolean capped;
     /** Scan time per tick; at least one section is scanned. */
     private static final long SCAN_NANOS = 2_000_000L;
     /** Camera position and settings the indexed area was last computed for. */
@@ -155,58 +160,17 @@ public final class HighlightCache {
 
     private HighlightCache() {}
 
-    // ChunkPos became a record with x()/z()/pack() in 26.1.
-    private static int chunkX(ChunkPos pos) {
-        //? if >=26.1 {
-        return pos.x();
-        //?} else {
-        /*return pos.x;
-        *///?}
-    }
-
-    private static int chunkZ(ChunkPos pos) {
-        //? if >=26.1 {
-        return pos.z();
-        //?} else {
-        /*return pos.z;
-        *///?}
-    }
-
-    private static long pack(ChunkPos pos) {
-        //? if >=26.1 {
-        return pos.pack();
-        //?} else {
-        /*return pos.toLong();
-        *///?}
-    }
-
     private static long chunkKey(int x, int z) {
-        return pack(new ChunkPos(x, z));
+        return Mc.pack(new ChunkPos(x, z));
     }
 
     private static long sectionKey(BlockPos pos) {
         return SectionPos.asLong(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
     }
 
-    private static int minY(ClientLevel level) {
-        //? if >=1.21.2 {
-        return level.getMinY();
-        //?} else {
-        /*return level.getMinBuildHeight();
-        *///?}
-    }
-
-    private static int maxY(ClientLevel level) {
-        //? if >=1.21.2 {
-        return level.getMaxY();
-        //?} else {
-        /*return level.getMaxBuildHeight() - 1;
-        *///?}
-    }
-
     /** Lowest / highest section Y of the current world. */
-    private static int minSection() { return minY(world) >> 4; }
-    private static int maxSection() { return maxY(world) >> 4; }
+    private static int minSection() { return Mc.minY(world) >> 4; }
+    private static int maxSection() { return Mc.maxY(world) >> 4; }
 
     private static void ensureWorld(ClientLevel level) {
         if (world == level) return;
@@ -227,8 +191,8 @@ public final class HighlightCache {
         positions.clear();
         veinsFull = veinsDirty = true;
         dense.clear();
+        overLimit.clear();
         total = 0;
-        capped = false;
         pending.clear();
         queued.clear();
         regionValid = false;
@@ -236,15 +200,16 @@ public final class HighlightCache {
 
     public static void loaded(ClientLevel level, ChunkPos pos) {
         ensureWorld(level);
-        LevelChunk chunk = level.getChunkSource().getChunk(chunkX(pos), chunkZ(pos), ChunkStatus.FULL, false);
+        int x = Mc.chunkX(pos), z = Mc.chunkZ(pos);
+        LevelChunk chunk = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
         if (chunk == null) return;
-        long key = pack(pos);
+        long key = Mc.pack(pos);
         loaded.put(key, chunk);
         // New chunk data replaces whatever was indexed for this column.
-        forgetSections(chunkX(pos), chunkZ(pos));
+        forgetSections(x, z);
         if (!active || !regionValid) return;
         LongArrayList missing = new LongArrayList();
-        addMissingSections(chunkX(pos), chunkZ(pos), missing);
+        addMissingSections(x, z, missing);
         long[] sections = nearestFirst(missing);
         ChunkPos camera = new ChunkPos(Mth.floor(regionEye.x) >> 4, Mth.floor(regionEye.z) >> 4);
         if (distanceSquared(key, camera) <= 16) {
@@ -256,8 +221,25 @@ public final class HighlightCache {
 
     public static void unloaded(ClientLevel level, LevelChunk chunk) {
         if (world != level) return;
-        loaded.remove(pack(chunk.getPos()));
-        forgetSections(chunkX(chunk.getPos()), chunkZ(chunk.getPos()));
+        ChunkPos pos = chunk.getPos();
+        loaded.remove(Mc.pack(pos));
+        forgetSections(Mc.chunkX(pos), Mc.chunkZ(pos));
+    }
+
+    /**
+     * A lower render distance replaces the client's chunk storage and drops the chunks outside it
+     * without unloading them: forget those too, or they stay in memory until the world is left.
+     */
+    private static void forgetDroppedChunks() {
+        var source = world.getChunkSource();
+        if (loaded.size() <= source.getLoadedChunksCount()) return;
+        for (var it = loaded.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            int x = ChunkPos.getX(entry.getLongKey()), z = ChunkPos.getZ(entry.getLongKey());
+            if (source.getChunkNow(x, z) == entry.getValue()) continue;
+            it.remove();
+            forgetSections(x, z);
+        }
     }
 
     /** Drops every section of a chunk column from the index and the scan queue. */
@@ -266,6 +248,7 @@ public final class HighlightCache {
             long section = SectionPos.asLong(chunkX, y, chunkZ);
             scanned.remove(section);
             dense.remove(section);
+            overLimit.remove(section);
             queued.remove(section);
             if (removeSection(section)) markVeins(section);
         }
@@ -276,15 +259,24 @@ public final class HighlightCache {
         long section = sectionKey(pos);
         // Outside the indexed area, or a pending scan will pick up the change.
         if (!scanned.contains(section) || dense.contains(section)) return;
+        Long2ObjectMap<Block> found = positions.get(section);
+        // Left out as a whole: the scan that follows once there is room picks up the change.
+        if (found == null && overLimit.contains(section)) return;
         long packed = pos.asLong();
         Block block = level.getBlockState(pos).getBlock();
         Block now = blocks.contains(block) ? block : null;
-        Long2ObjectMap<Block> found = positions.get(section);
         Block before;
         if (now != null) {
             if (found == null || !found.containsKey(packed)) {
-                int size = found == null ? 0 : found.size();
-                if (size >= MAX_PER_SECTION || total >= MAX_TOTAL) { capped = true; return; }
+                if (found != null && found.size() >= MAX_PER_SECTION) {
+                    // Too many now: left out as a whole, like a scan would.
+                    dense.add(section);
+                    overLimit.remove(section);
+                    removeSection(section);
+                    markVeins(section);
+                    return;
+                }
+                if (total >= MAX_TOTAL) { overLimit.add(section); return; }
                 total++;
             }
             if (found == null) positions.put(section, found = new Long2ObjectOpenHashMap<>());
@@ -316,8 +308,11 @@ public final class HighlightCache {
         return true;
     }
 
-    /** A section was not indexed because of the per-section or total limit. */
-    public static boolean capped() { return capped; }
+    /** Some highlighted blocks are left out because of the per-section or total limit (debug HUD). */
+    public static boolean capped() { return !dense.isEmpty() || !overLimit.isEmpty(); }
+
+    /** Number of client chunks known to the index (used by tests). */
+    public static int loadedChunks() { return loaded.size(); }
 
     /** Number of highlighted positions currently indexed (used by tests). */
     public static int indexedCount() {
@@ -361,6 +356,7 @@ public final class HighlightCache {
             return;
         }
         ensureWorld(client.level);
+        forgetDroppedChunks();
         // The live config collections are compared every tick and only copied when they changed.
         Set<String> requested = XRayConfigManager.get().highlightBlocks;
         boolean changed = !configured.equals(requested);
@@ -387,7 +383,6 @@ public final class HighlightCache {
             blocks = Set.copyOf(BlockSelection.resolve(configured, null));
             veinKinds = veinKinds(blocks);
             clearIndex();
-            veinsFull = veinsDirty = true;
             veinsForced = true;
         }
         boolean enabled = XRayConfigManager.get().highlightEnabled && !blocks.isEmpty();
@@ -400,6 +395,7 @@ public final class HighlightCache {
         }
         updateRegion(client, !active);
         active = true;
+        if (pending.isEmpty()) retryOverLimit();
         // Nearest sections first. The time cap protects FPS when a selected block is very common.
         long start = System.nanoTime();
         int scannedNow = 0;
@@ -465,7 +461,7 @@ public final class HighlightCache {
             var id = BuiltInRegistries.BLOCK.getKey(block);
             Block kind = id.getPath().startsWith("deepslate_")
                 ? Mc.block(id.getNamespace() + ":" + id.getPath().substring("deepslate_".length())) : null;
-            boolean sameColor = kind != null && java.util.Objects.equals(blockColors.get(kind), blockColors.get(block));
+            boolean sameColor = kind != null && Objects.equals(blockColors.get(kind), blockColors.get(block));
             kinds.put(block, sameColor ? kind : block);
         }
         return Map.copyOf(kinds);
@@ -628,7 +624,7 @@ public final class HighlightCache {
      * {@code limited}, else the {@code view} chunks of the render distance (at least one).
      */
     private record Reach(int view, boolean limited, double range) {
-        static Reach current(dev.betterxray.config.XRayConfig config) {
+        static Reach current(XRayConfig config) {
             int renderDistance = Minecraft.getInstance().options.renderDistance().get();
             return new Reach(Math.max(1, renderDistance), config.highlightRangeLimited(renderDistance),
                 config.getHighlightRangeBlocks(renderDistance));
@@ -636,8 +632,8 @@ public final class HighlightCache {
     }
 
     private static long distanceSquared(long packed, ChunkPos center) {
-        long dx = (long)ChunkPos.getX(packed) - chunkX(center);
-        long dz = (long)ChunkPos.getZ(packed) - chunkZ(center);
+        long dx = (long)ChunkPos.getX(packed) - Mc.chunkX(center);
+        long dz = (long)ChunkPos.getZ(packed) - Mc.chunkZ(center);
         return dx * dx + dz * dz;
     }
 
@@ -682,6 +678,7 @@ public final class HighlightCache {
             if (inIndexedArea(section, 1, 2 * SCAN_MARGIN)) continue;
             it.remove();
             dense.remove(section);
+            overLimit.remove(section);
             if (removeSection(section)) markVeins(section);
         }
         pending.clear();
@@ -719,6 +716,14 @@ public final class HighlightCache {
             if (!scanned.contains(section) && !queued.contains(section) && inIndexedArea(section, 0, SCAN_MARGIN))
                 out.add(section);
         }
+    }
+
+    /** Queues the nearest sections left out for {@link #MAX_TOTAL}, only as many as fit for certain, so none is scanned in vain. */
+    private static void retryOverLimit() {
+        int fitting = (MAX_TOTAL - total) / MAX_PER_SECTION;
+        if (fitting == 0 || overLimit.isEmpty()) return;
+        long[] sections = nearestFirst(new LongArrayList(overLimit));
+        for (int i = 0; i < Math.min(fitting, sections.length); i++) enqueueLast(sections[i]);
     }
 
     /** Squared distance from the camera the indexed area was computed for to the closest point of a section. */
@@ -766,12 +771,12 @@ public final class HighlightCache {
         var previous = positions.get(section);
         int kept = total - (previous == null ? 0 : previous.size());
         boolean tooDense = found != null && found.size() > MAX_PER_SECTION;
+        boolean tooMany = !tooDense && found != null && kept + found.size() > MAX_TOTAL;
         if (tooDense) dense.add(section);
         else dense.remove(section);
-        if (found != null && (tooDense || kept + found.size() > MAX_TOTAL)) {
-            capped = true;
-            found = null;
-        }
+        if (tooMany) overLimit.add(section);
+        else overLimit.remove(section);
+        if (tooDense || tooMany) found = null;
         var before = found == null ? positions.remove(section) : positions.put(section, found);
         total = kept + (found == null ? 0 : found.size());
         if (found != null || before != null) markVeins(section);
@@ -826,19 +831,16 @@ public final class HighlightCache {
     public static Stats stats(Minecraft client) {
         var config = XRayConfigManager.get();
         Reach reach = Reach.current(config);
-        int view = reach.view();
-        boolean limited = reach.limited();
-        double range = reach.range();
         Vec3 eye = cameraEye(client);
         double farthest = 0;
         int outside = 0;
         for (LongIterator it = scanned.iterator(); it.hasNext(); ) {
             long section = it.nextLong();
             farthest = Math.max(farthest, sectionDistanceSquared(eye, section));
-            if (zone(section, eye, view, limited, range) == ZONE_OUTSIDE) outside++;
+            if (zone(section, eye, reach) == ZONE_OUTSIDE) outside++;
         }
-        return new Stats(active, limited, range, view, scanned.size(), queued.size(), positions.size(), indexedCount(),
-            veins.size(), Math.sqrt(farthest), limited ? range + 2 * SCAN_MARGIN + ANCHOR_SLACK : -1, outside,
+        return new Stats(active, reach.limited(), reach.range(), reach.view(), scanned.size(), queued.size(), positions.size(), indexedCount(),
+            veins.size(), Math.sqrt(farthest), reach.limited() ? reach.range() + 2 * SCAN_MARGIN + ANCHOR_SLACK : -1, outside,
             lastTickSections, lastTickNanos, maxTickNanos, veinRebuilds, lastVeinNanos, lastDrawnBoxes, lastDrawnTracers);
     }
 
@@ -847,15 +849,16 @@ public final class HighlightCache {
      * indexed area: within the highlight range, within the scan margin or the zone where indexed
      * sections are kept, or outside every area the index may cover.
      */
-    private static int zone(long section, Vec3 eye, int view, boolean limited, double range) {
+    private static int zone(long section, Vec3 eye, Reach reach) {
         int cx = Mth.floor(eye.x) >> 4, cz = Mth.floor(eye.z) >> 4;
         int chunks = Math.max(Math.abs(SectionPos.x(section) - cx), Math.abs(SectionPos.z(section) - cz));
         // Kept sections may be one chunk beyond the render distance (see updateRegion).
-        if (chunks > view + 1) return ZONE_OUTSIDE;
-        if (!limited) return chunks > view ? ZONE_MARGIN : ZONE_RANGE;
+        if (chunks > reach.view() + 1) return ZONE_OUTSIDE;
+        int inside = chunks > reach.view() ? ZONE_MARGIN : ZONE_RANGE;
+        if (!reach.limited()) return inside;
         double distance = Math.sqrt(sectionDistanceSquared(eye, section));
-        if (distance <= range) return chunks > view ? ZONE_MARGIN : ZONE_RANGE;
-        return distance <= range + 2 * SCAN_MARGIN + ANCHOR_SLACK ? ZONE_MARGIN : ZONE_OUTSIDE;
+        if (distance <= reach.range()) return inside;
+        return distance <= reach.range() + 2 * SCAN_MARGIN + ANCHOR_SLACK ? ZONE_MARGIN : ZONE_OUTSIDE;
     }
 
     private static String describe(long section, Vec3 eye) {
@@ -871,11 +874,9 @@ public final class HighlightCache {
     private static void checkInvariants(Minecraft client) {
         var config = XRayConfigManager.get();
         Reach reach = Reach.current(config);
-        int view = reach.view();
-        boolean limited = reach.limited();
-        double range = reach.range();
         Vec3 eye = cameraEye(client);
-        String setting = " (range " + (limited ? Math.round(range) + " blocks" : "render distance") + ", view " + view + " chunks)";
+        String setting = " (range " + (reach.limited() ? Math.round(reach.range()) + " blocks" : "render distance")
+            + ", view " + reach.view() + " chunks)";
         if (!active) {
             if (!scanned.isEmpty() || !positions.isEmpty() || !queued.isEmpty())
                 DebugMode.violation("highlight.index_while_off", scanned.size() + " scanned, " + queued.size()
@@ -884,13 +885,13 @@ public final class HighlightCache {
         }
         for (LongIterator it = scanned.iterator(); it.hasNext(); ) {
             long section = it.nextLong();
-            if (zone(section, eye, view, limited, range) != ZONE_OUTSIDE) continue;
+            if (zone(section, eye, reach) != ZONE_OUTSIDE) continue;
             DebugMode.violation("highlight.scan_outside_range", "scanned " + describe(section, eye) + setting);
             break;
         }
         for (LongIterator it = queued.iterator(); it.hasNext(); ) {
             long section = it.nextLong();
-            if (zone(section, eye, view, limited, range) != ZONE_OUTSIDE) continue;
+            if (zone(section, eye, reach) != ZONE_OUTSIDE) continue;
             DebugMode.violation("highlight.queue_outside_range", "queued " + describe(section, eye) + setting);
             break;
         }
@@ -922,9 +923,6 @@ public final class HighlightCache {
     private static List<DebugBox> buildDebugBoxes(Minecraft client) {
         var config = XRayConfigManager.get();
         Reach reach = Reach.current(config);
-        int view = reach.view();
-        boolean limited = reach.limited();
-        double range = reach.range();
         Vec3 eye = cameraEye(client);
         List<DebugBox> result = new ArrayList<>();
         if (DebugMode.sections()) {
@@ -932,14 +930,14 @@ public final class HighlightCache {
             sorted.sort((long a, long b) -> Double.compare(sectionDistanceSquared(eye, a), sectionDistanceSquared(eye, b)));
             for (int i = 0; i < Math.min(sorted.size(), MAX_DEBUG_SECTIONS); i++) {
                 long section = sorted.getLong(i);
-                result.add(new DebugBox(sectionBox(section, 0.5), ZONE_COLORS[zone(section, eye, view, limited, range)]));
+                result.add(new DebugBox(sectionBox(section, 0.5), ZONE_COLORS[zone(section, eye, reach)]));
             }
         } else {
             // Per column: lowest section, highest section, zone.
             Long2ObjectOpenHashMap<int[]> columns = new Long2ObjectOpenHashMap<>();
             for (LongIterator it = scanned.iterator(); it.hasNext(); ) {
                 long section = it.nextLong();
-                int y = SectionPos.y(section), zone = zone(section, eye, view, limited, range);
+                int y = SectionPos.y(section), zone = zone(section, eye, reach);
                 if (zone == ZONE_OUTSIDE) result.add(new DebugBox(sectionBox(section, 0.5), ZONE_COLORS[ZONE_OUTSIDE]));
                 int[] column = columns.computeIfAbsent(chunkKey(SectionPos.x(section), SectionPos.z(section)), k -> new int[] {y, y, zone});
                 column[0] = Math.min(column[0], y);
