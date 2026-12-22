@@ -99,9 +99,24 @@ dependencies {
 val localUpdateCheck = (findProperty("updateCheck") as String?)
     ?.let { if (it.isBlank()) rootProject.file("run/update-check.json") else rootProject.file(it) }?.absolutePath
 
+// All-in-one jar (bundle/build.gradle.kts) like a player installs it: ./gradlew :<target>:runBundleValidation
+// has no project classes on the classpath, only the bundle and the fixture as jars in run-bundle/mods.
+val bundleRun = sourceSets.create("bundleRun")
+val validationJar = tasks.register<Jar>("validationJar") {
+    from(validation.output)
+    archiveClassifier = "validation"
+    destinationDirectory = layout.buildDirectory.dir("validation")
+}
+val installBundle = tasks.register<Sync>("installBundle") {
+    dependsOn(":bundle:bundleJar")
+    from(rootProject.file("bundle/build/libs/betterxray-$version.jar"), validationJar)
+    into(layout.projectDirectory.dir("run-bundle/mods"))
+}
+
 neoForge {
     version = property("neo_version").toString()
     addModdingDependenciesTo(validation)
+    addModdingDependenciesTo(bundleRun)
 
     runs {
         configureEach {
@@ -128,6 +143,13 @@ neoForge {
         }
     }
 
+    runs.register("bundleValidation") {
+        client()
+        sourceSet = bundleRun
+        gameDirectory = project.file("run-bundle")
+        systemProperty("betterxray.updateCheck.url", "off")
+    }
+
     mods {
         register("betterxray") {
             sourceSet(sourceSets.main.get())
@@ -143,10 +165,12 @@ afterEvaluate {
     val main = neoForge.mods.getByName("betterxray")
     neoForge.runs.named("client") { loadedMods.set(listOf(main)) }
     neoForge.runs.named("server") { loadedMods.set(listOf(main)) }
+    neoForge.runs.named("bundleValidation") { loadedMods.set(emptyList()) }
     neoForge.runs.named("validation") { loadedMods.set(listOf(main, neoForge.mods.getByName("betterxray_validation"))) }
 }
 
 tasks.matching { it.name == "runClient" || it.name == "runValidation" }.configureEach { dependsOn(syncDevMods) }
+tasks.matching { it.name == "runBundleValidation" }.configureEach { dependsOn(installBundle) }
 
 tasks.processResources {
     val props = mapOf(

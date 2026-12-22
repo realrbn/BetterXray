@@ -30,7 +30,11 @@ tasks.withType(JavaCompile).configureEach {
 // source set is shared with NeoForge (src/neoforgeValidation, "forge" constant). ForgeGradle 7 only runs
 // the userdev configurations, so the client run becomes the validation run:
 // ./gradlew :<version>-forge:runClient -Pvalidation (jar installed into run-validation/mods).
-def validationRun = hasProperty('validation')
+// -Pbundle: the same run with the all-in-one jar (bundle/build.gradle.kts) like a player installs it, without
+// the project's classes on the classpath: only the bundle and the fixture as jars in run-bundle/mods.
+def bundleRun = hasProperty('bundle')
+def validationRun = bundleRun || hasProperty('validation')
+def validationDir = layout.projectDirectory.dir(bundleRun ? 'run-bundle' : 'run-validation')
 // -PupdateCheck[=<file>]: the normal client run reads update-check.json from a local file instead of
 // GitHub Pages (default run/update-check.json in the repository root), to test the menu message.
 def localUpdateCheck = findProperty('updateCheck') == null ? null
@@ -46,7 +50,13 @@ def validationJar = tasks.register('validationJar', Jar) {
 }
 def installValidation = tasks.register('installValidation', Copy) {
     from validationJar
-    into layout.projectDirectory.dir('run-validation/mods')
+    if (bundleRun) {
+        dependsOn ':bundle:bundleJar'
+        from rootProject.file("bundle/build/libs/betterxray-${version}.jar")
+    }
+    // Jars of earlier versions would otherwise be loaded next to or instead of the new one.
+    doFirst { delete fileTree(validationDir.dir('mods')) { include bundleRun ? 'betterxray-*.jar' : 'betterxray-*-validation.jar' } }
+    into validationDir.dir('mods')
 }
 
 minecraft {
@@ -55,11 +65,11 @@ minecraft {
         configureEach {
             workingDir = layout.projectDirectory.dir('run')
             systemProperty 'forge.logging.console.level', 'info'
-            args '--mixin.config=betterxray.mixins.json', '--mixin.config=betterxray.sodium.mixins.json'
+            if (!bundleRun) args '--mixin.config=betterxray.mixins.json', '--mixin.config=betterxray.sodium.mixins.json'
         }
         register('client') {
             if (validationRun) {
-                workingDir = layout.projectDirectory.dir('run-validation')
+                workingDir = validationDir
                 systemProperty 'betterxray.updateCheck.url', 'off'
                 // -PonlyWireframe: only the Wireframe steps (NeoForgeValidation.ONLY_WIREFRAME).
                 if (project.hasProperty('onlyWireframe')) systemProperty 'betterxray.validation.only', 'wireframe'
@@ -110,6 +120,10 @@ def jarJarMetadata = tasks.register('jarJarMetadata') {
 }
 
 if (validationRun) tasks.matching { it.name == 'runClient' }.configureEach { dependsOn installValidation }
+if (bundleRun) tasks.withType(JavaExec).matching { it.name == 'runClient' }.configureEach {
+    def own = sourceSets.main.output
+    classpath = classpath.filter { !own.contains(it) }
+}
 
 // These Forge targets do not compile Sodium mixins.
 sourceSets.main.java.exclude 'dev/betterxray/compat/sodium/**'

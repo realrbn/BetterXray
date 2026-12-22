@@ -107,6 +107,12 @@ loom.runs.matching { it.name == "client" }.configureEach {
 
 val hasClientGameTests = stonecutter.eval(sc.current.version, ">=1.21.4")
 
+// Production runs (prodClientGameTest, prodValidation) use this target's release jar, or with -Pbundle the
+// all-in-one jar (bundle/build.gradle.kts), as a player would install it.
+val obfuscated = stonecutter.eval(sc.current.version, "<26.1")
+val releaseJar: Any = if (hasProperty("bundle")) files(rootProject.file("bundle/build/libs/betterxray-$version.jar")).builtBy(":bundle:bundleJar")
+    else tasks.named(if (obfuscated) "remapJar" else "jar")
+
 if (hasClientGameTests) {
     fabricApi {
         configureTests {
@@ -155,15 +161,15 @@ if (hasClientGameTests) {
         }
     }
 
-    // Obfuscated targets (1.21.11): the same gametests against the remapped release jar in a real
-    // intermediary-mapped client with the published Fabric API (and optionally Sodium) jars.
-    if (stonecutter.eval(sc.current.version, "<26.1")) {
+    // The same gametests against the release jar in a real production client (intermediary-mapped on
+    // 1.21.11) with the published Fabric API (and optionally Sodium) jars.
+    run {
         val gametestJar = tasks.register<Jar>("gametestJar") {
             from(sourceSets.getByName("gametest").output)
             archiveClassifier = "gametest-dev"
             destinationDirectory = layout.buildDirectory.dir("devlibs")
         }
-        val remapGametestJar = tasks.register<net.fabricmc.loom.task.RemapJarTask>("remapGametestJar") {
+        val testJar: Any = if (!obfuscated) gametestJar else tasks.register<net.fabricmc.loom.task.RemapJarTask>("remapGametestJar") {
             inputFile = gametestJar.flatMap { it.archiveFile }
             classpath.from(sourceSets.main.get().output)
             archiveClassifier = "gametest"
@@ -178,8 +184,9 @@ if (hasClientGameTests) {
             if (hasProperty("sodium")) prodMods("maven.modrinth:sodium:${property("sodium_version")}")
         }
         tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("prodClientGameTest") {
-            mods.from(tasks.named("remapJar"), remapGametestJar, prodMods)
+            mods.from(releaseJar, testJar, prodMods)
             runDir = layout.buildDirectory.dir("run/prodClientGameTest")
+            if (project.hasProperty("onlyTest")) jvmArgs.add("-Dbetterxray.test.only=" + project.property("onlyTest"))
             jvmArgs.addAll("-Dfabric.client.gametest", "-Dbetterxray.updateCheck.url=off", "-Dbetterxray.debug=true",
                 "-Dfabric.client.gametest.testModResourcesPath=" + rootProject.file("src/gametest/resources").absolutePath)
             useXVFB = false
@@ -231,7 +238,7 @@ if (hasClientGameTests) {
         if (hasProperty("sodium")) prodMods("maven.modrinth:sodium:${property("sodium_version")}")
     }
     tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("prodValidation") {
-        mods.from(tasks.named("remapJar"), remapValidationJar, prodMods)
+        mods.from(releaseJar, remapValidationJar, prodMods)
         runDir = layout.projectDirectory.dir("run-prod-validation")
         jvmArgs.addAll("-Dbetterxray.validation=true", "-Dbetterxray.debug=true", "-Dsodium.checks.issue2561=false")
         useXVFB = false

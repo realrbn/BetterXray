@@ -86,6 +86,20 @@ legacyForge {
     }
 }
 
+// The fixture as an SRG jar for a production client, e.g. to test the release jar or the all-in-one jar in a
+// launcher instance: ./gradlew :1.20.1-forge:reobfValidationJar -> build/validation
+val validationJar = tasks.register<Jar>("validationJar") {
+    from(validation.output)
+    archiveClassifier = "validation-dev"
+    destinationDirectory = layout.buildDirectory.dir("devlibs")
+}
+// reobfuscate() expects the outgoing variants that only a published source set has.
+listOf(validation.runtimeElementsConfigurationName, validation.apiElementsConfigurationName).forEach { configurations.consumable(it) }
+obfuscation.reobfuscate(validationJar, validation) {
+    archiveClassifier = "validation"
+    destinationDirectory = layout.buildDirectory.dir("validation")
+}
+
 mixin {
     add(sourceSets.main.get(), "betterxray.refmap.json")
     config("betterxray.mixins.json")

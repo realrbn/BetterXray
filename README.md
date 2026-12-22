@@ -60,8 +60,8 @@ on multiplayer servers (the Structure Finder and Slime Chunk Finder require sing
 | 26.4.1  | NeoForge 26.4.1.0-beta+ | 25+ | Sodium 0.9.4+ (0.9.x), Iris 1.12.5+ (1.12.x) |
 | 26.4.1  | Forge 68.0.0+ | 25+ | – |
 
-For Minecraft **26.4 and 26.4.1**, use the same **26.4.1** Better X-Ray jar for your loader.
-Choose the loader and optional mods that match your installed Minecraft version.
+One Better X-Ray jar covers every row of this table: it contains all builds and loads the one for your
+loader and Minecraft version. Choose the loader and optional mods that match your installed Minecraft version.
 
 All builds share the same feature set. [Mod Menu](https://modrinth.com/mod/modmenu) is optionally
 supported on Fabric; on NeoForge and Forge the configuration is also available from the Mods screen.
@@ -69,13 +69,11 @@ supported on Fabric; on NeoForge and Forge the configuration is also available f
 ## Installation
 
 1. Install the mod loader for your Minecraft version (on Fabric also Fabric API).
-2. Download the `.jar` for your Minecraft version and mod loader from the [CurseForge files page](https://www.curseforge.com/minecraft/mc-mods/better-xray/files/all). Use the Game Versions and Mod Loaders filters to find the right file:
-   - Fabric: `betterxray-<minecraft>-<version>.jar`
-   - NeoForge: `betterxray-<minecraft>-neoforge-<version>.jar`
-   - Forge: `betterxray-<minecraft>-forge-<version>.jar`
+2. Download `betterxray-<version>.jar` from the [CurseForge files page](https://www.curseforge.com/minecraft/mc-mods/better-xray/files/all). The same file works on Fabric, NeoForge and Forge.
 3. Put it into the `mods` folder of your instance.
 
-The Forge 1.20.1 and 1.21.1 jars include MixinExtras (Forge 1.21.11 and 26.x ship it). Nothing else is required. A dedicated server with the NeoForge
+The Forge 1.20.1 and 1.21.1 builds include MixinExtras (Forge 1.21.11 and 26.x ship it). Nothing else is required. On NeoForge
+and Forge the matching build is unpacked to `.cache/betterxray` in the game folder. A dedicated NeoForge server with the
 jar installed still starts, but the mod does nothing there.
 
 ## Controls
@@ -308,13 +306,14 @@ The project uses [Stonecutter](https://stonecutter.kikugie.dev/) to build all ta
 shared `src` tree. Per-version settings live in `versions/<target>/gradle.properties`.
 
 ```sh
-./gradlew buildAll              # all targets
+./gradlew :bundle:bundleJar     # all targets in one jar: bundle/build/libs/betterxray-<version>.jar
+./gradlew buildAll              # all targets, one jar each
 ./gradlew :26.3:build           # a single target
 ./gradlew :26.3:runClient       # start a development client
 ./gradlew :26.3:runClient -Psodium -Pmodmenu
 ```
 
-Target names are `<minecraft>`, `<minecraft>-neoforge` and `<minecraft>-forge`. The jars end up in
+Target names are `<minecraft>`, `<minecraft>-neoforge` and `<minecraft>-forge`. The single jars end up in
 `versions/<target>/build/libs`. On Windows use `gradlew.bat`. The first build needs internet access
 to download dependencies.
 

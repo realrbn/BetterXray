@@ -13,6 +13,7 @@ run-server/
 runs/
 run-validation/
 run-prod-validation/
+run-bundle/
 logs/
 crash-reports/
 *.log

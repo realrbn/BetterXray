@@ -35,3 +35,6 @@ stonecutter {
 }
 
 rootProject.name = "betterxray"
+
+// The all-in-one jar with every target above (bundle/build.gradle.kts).
+include("bundle")
