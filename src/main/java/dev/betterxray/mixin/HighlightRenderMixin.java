@@ -14,8 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogRenderer;
 //? if >=26.3 {
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.betterxray.render.HighlightMesh;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import org.spongepowered.asm.mixin.Unique;
 //?} else {
 /*import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -47,6 +53,20 @@ public abstract class HighlightRenderMixin {
         betterxray$terrainFog = RenderSystem.getShaderFog();
         RenderSystem.setShaderFog(((GameRendererAccessor)Minecraft.getInstance().gameRenderer).xray$fogRenderer()
             .getBuffer(FogRenderer.FogMode.NONE));
+        HighlightMesh.beginPass();
+    }
+
+    /** The pass also runs for highlight boxes drawn from buffers alone. */
+    @ModifyReturnValue(method = "frameHasAlwaysOnTopGizmos", at = @At("RETURN"))
+    private boolean betterxray$hasHighlights(boolean original) {
+        return original || HighlightMesh.hasDraws();
+    }
+
+    @WrapOperation(method = "executeAlwaysOnTop", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeAlwaysOnTop(Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+    private void betterxray$drawHighlights(FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass, Operation<Void> original) {
+        HighlightMesh.draw(pass);
+        original.call(frame, pass);
     }
 
     @Inject(method = "executeAlwaysOnTop", at = @At("RETURN"))

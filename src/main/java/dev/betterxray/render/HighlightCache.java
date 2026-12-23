@@ -193,6 +193,10 @@ public final class HighlightCache {
         dense.clear();
         overLimit.clear();
         total = 0;
+        //? if >=26.3 {
+        HighlightMesh.clear();
+        meshRegions.clear();
+        //?}
         pending.clear();
         queued.clear();
         regionValid = false;
@@ -339,6 +343,8 @@ public final class HighlightCache {
     }
 
     public static void tick(Minecraft client) {
+        //? if >=26.3
+        HighlightMesh.tick();
         update(client);
         if (!DebugMode.enabled() || client.level == null) {
             debugBoxes = List.of();
@@ -433,6 +439,8 @@ public final class HighlightCache {
             veinsDirty = false;
             veinsForced = false;
             ticksSinceVeins = 0;
+            //? if >=26.3
+            if (meshVeins) updateMeshVeins();
         }
     }
 
@@ -474,6 +482,8 @@ public final class HighlightCache {
     private static void markVeins(long section) {
         veinsDirty = true;
         dirtySections.add(section);
+        //? if >=26.3
+        if (!meshVeins) HighlightMesh.changed(HighlightMesh.region(section));
     }
 
     private static void clearVeins() {
@@ -1075,6 +1085,8 @@ public final class HighlightCache {
         double rangeSquared = range * range;
         int cx = Mth.floor(eye.x) >> 4, cz = Mth.floor(eye.z) >> 4;
         int boxes = 0, lines = 0;
+        //? if >=26.3
+        boxes = prepareMesh(eye, frustum, view, limited ? range : Double.POSITIVE_INFINITY);
         // Objects are only created for what is drawn: this runs for every indexed block each frame.
         for (var entry : Long2ObjectMaps.fastIterable(positions)) {
             long section = entry.getLongKey();
@@ -1093,7 +1105,11 @@ public final class HighlightCache {
                 double farZ = Math.max(Math.abs(minZ - eye.z), Math.abs(minZ + 16 - eye.z));
                 checkBlocks = farX * farX + farY * farY + farZ * farZ > rangeSquared;
             }
-            boolean visibleSection = frustum.isVisible(new AABB(minX, minY, minZ, minX + 16, minY + 16, minZ + 16).inflate(0.0125));
+            boolean inMesh = false;
+            //? if >=26.3
+            inMesh = HighlightMesh.covers(HighlightMesh.region(section));
+            boolean visibleSection = !inMesh
+                && frustum.isVisible(new AABB(minX, minY, minZ, minX + 16, minY + 16, minZ + 16).inflate(0.0125));
             if (!visibleSection && !tracers) continue;
             for (var found : Long2ObjectMaps.fastIterable(entry.getValue())) {
                 long packed = found.getLongKey();
@@ -1104,7 +1120,7 @@ public final class HighlightCache {
                 }
                 AABB box = null;
                 if (visibleSection) {
-                    box = new AABB(x - 0.0125, y - 0.0125, z - 0.0125, x + 1.0125, y + 1.0125, z + 1.0125);
+                    box = blockBox(x, y, z);
                     if (!frustum.isVisible(box)) box = null;
                 }
                 if (box == null && !tracers) continue;
@@ -1134,6 +1150,8 @@ public final class HighlightCache {
         double rangeSquared = range * range;
         int cx = Mth.floor(eye.x) >> 4, cz = Mth.floor(eye.z) >> 4;
         int boxes = 0, lines = 0;
+        //? if >=26.3
+        boxes = prepareMesh(eye, frustum, view, limited ? range : Double.POSITIVE_INFINITY);
         for (Vein vein : veins) {
             Vec3 target = vein.tracerTarget();
             int vx = Mth.floor(target.x) >> 4, vz = Mth.floor(target.z) >> 4;
@@ -1146,8 +1164,12 @@ public final class HighlightCache {
                 double dz = Math.max(0.0, Math.max(bounds.minZ - eye.z, eye.z - bounds.maxZ));
                 if (dx * dx + dy * dy + dz * dz > rangeSquared) continue;
             }
+            boolean inMesh = false;
+            //? if >=26.3
+            inMesh = HighlightMesh.covers(meshRegion(vein));
+            if (inMesh && !tracers) continue;
             int color = color(vein.block());
-            if (frustum.isVisible(bounds)) {
+            if (!inMesh && frustum.isVisible(bounds)) {
                 sink.box(bounds, color);
                 boxes++;
             }
@@ -1158,6 +1180,70 @@ public final class HighlightCache {
         }
         lastDrawnBoxes = boxes;
         lastDrawnTracers = lines;
+    }
+
+    //? if >=26.3 {
+    /** What the buffers of {@link HighlightMesh} show: veins or single blocks, in which colors. */
+    private static boolean meshVeins;
+    private static int meshColor;
+    private static Map<Block, Integer> meshBlockColors = Map.of();
+    /** Veins per mesh region, by their tracer target; only kept while veins are drawn. */
+    private static Long2ObjectMap<List<Vein>> meshRegions = new Long2ObjectOpenHashMap<>();
+
+    private static long meshRegion(Vein vein) {
+        Vec3 target = vein.tracerTarget();
+        return HighlightMesh.region(Mth.floor(target.x) >> 4, Mth.floor(target.y) >> 4, Mth.floor(target.z) >> 4);
+    }
+
+    /** Marks the regions whose veins differ since the last call. */
+    private static void updateMeshVeins() {
+        Long2ObjectMap<List<Vein>> before = meshRegions;
+        meshRegions = new Long2ObjectOpenHashMap<>();
+        for (Vein vein : veins) meshRegions.computeIfAbsent(meshRegion(vein), key -> new ArrayList<>()).add(vein);
+        for (var entry : meshRegions.long2ObjectEntrySet())
+            if (!entry.getValue().equals(before.get(entry.getLongKey()))) HighlightMesh.changed(entry.getLongKey());
+        for (long key : before.keySet()) if (!meshRegions.containsKey(key)) HighlightMesh.changed(key);
+    }
+
+    /** Starts over when the drawn settings changed, then lets the mesh choose what it draws in this frame. */
+    private static int prepareMesh(Vec3 eye, Frustum frustum, int view, double range) {
+        boolean grouped = groupVeins();
+        int global = XRayConfigManager.get().highlightColor;
+        if (grouped != meshVeins || global != meshColor || blockColors != meshBlockColors) {
+            meshVeins = grouped;
+            meshColor = global;
+            meshBlockColors = blockColors;
+            meshRegions = new Long2ObjectOpenHashMap<>();
+            HighlightMesh.clear();
+            if (grouped) updateMeshVeins();
+            else for (long section : positions.keySet()) HighlightMesh.changed(HighlightMesh.region(section));
+        }
+        return HighlightMesh.prepare(eye, frustum, view, range, grouped ? HighlightCache::meshVeins : HighlightCache::meshBlocks);
+    }
+
+    private static void meshVeins(long region, HighlightMesh.Output out) {
+        for (Vein vein : meshRegions.getOrDefault(region, List.of())) {
+            Vec3 target = vein.tracerTarget();
+            out.box(vein.bounds(), color(vein.block()), Mth.floor(target.x) >> 4, Mth.floor(target.z) >> 4);
+        }
+    }
+
+    private static void meshBlocks(long region, HighlightMesh.Output out) {
+        HighlightMesh.forEachSection(region, section -> {
+            var found = positions.get(section);
+            if (found == null) return;
+            int sx = SectionPos.x(section), sz = SectionPos.z(section);
+            for (var entry : Long2ObjectMaps.fastIterable(found)) {
+                long packed = entry.getLongKey();
+                out.box(blockBox(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed)), color(entry.getValue()), sx, sz);
+            }
+        });
+    }
+    //?}
+
+    /** A little larger than the block, so its edges are not hidden in the block's own faces. */
+    private static AABB blockBox(int x, int y, int z) {
+        return new AABB(x - 0.0125, y - 0.0125, z - 0.0125, x + 1.0125, y + 1.0125, z + 1.0125);
     }
 
     private static boolean shouldRender() {
@@ -1172,13 +1258,15 @@ public final class HighlightCache {
     }
 
     //? if >=1.21.11 {
+    static final float BOX_STROKE = 2.5f;
+
     /** Always-on-top gizmo backend; the caller opens the per-frame gizmo collection. */
     static Sink gizmoSink(Vec3 tracerStart) {
         // One stroke style per color in this frame; usually only a handful of colors.
         var styles = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<GizmoStyle>();
         return new Sink() {
             @Override public void box(AABB box, int color) {
-                Gizmos.cuboid(box, styles.computeIfAbsent(color, c -> GizmoStyle.stroke(c, 2.5f))).setAlwaysOnTop();
+                Gizmos.cuboid(box, styles.computeIfAbsent(color, c -> GizmoStyle.stroke(c, BOX_STROKE))).setAlwaysOnTop();
             }
             @Override public void tracer(Vec3 target, int color) { Gizmos.line(tracerStart, target, color, 1.5f).setAlwaysOnTop(); }
             @Override public void line(Vec3 from, Vec3 to, int color) { Gizmos.line(from, to, color, 1.5f).setAlwaysOnTop(); }
@@ -1193,6 +1281,8 @@ public final class HighlightCache {
 
     //? if >=26.1 {
     public static void render(CameraRenderState camera) {
+        //? if >=26.3
+        HighlightMesh.beginFrame();
         drawDebug(camera.pos, camera.cullFrustum, gizmoSink(camera.pos));
         if (!shouldRender()) return;
         var config = XRayConfigManager.get();

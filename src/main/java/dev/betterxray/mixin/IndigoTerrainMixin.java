@@ -24,7 +24,7 @@ public abstract class IndigoTerrainMixin {
     /^* The block of the quad being transformed is selected; decided once per quad at its head. ^/
     @Unique private boolean xray$selected;
 
-    @Inject(method = "transform", at = @At("HEAD"))
+    @Inject(method = "transform", at = @At("HEAD"), cancellable = true)
     private void xray$light(MutableQuadView quad, CallbackInfoReturnable<Boolean> cir) {
         xray$cave = false;
         xray$selected = false;
@@ -39,6 +39,9 @@ public abstract class IndigoTerrainMixin {
             // Full light, but ambient occlusion keeps the shape of the cave walls readable.
             xray$cave = true;
             quad.emissive(true);
+        } else if (XRayState.hideTerrain()) {
+            // Dropped anyway: skip its ambient occlusion, light and tint.
+            cir.setReturnValue(false);
         }
     }
     @Inject(method = "transform", at = @At("RETURN"), cancellable = true)

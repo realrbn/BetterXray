@@ -122,7 +122,7 @@ public final class XRayMixinPlugin implements IMixinConfigPlugin {
             : List.of("SectionCompilerMixin", "ModelBlockRendererMixin"));
         *///?}
         mixins.addAll(List.of("VisGraphMixin", "FluidMixin", "TranslucentSortMixin", "TranslucentResortMixin",
-            "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin", "HighlightLevelMixin", "UnderwaterFogMixin",
+            "FullbrightLightmapMixin", "FullbrightKeyMixin", "KeyMappingMixin", "HighlightLevelMixin", "CaveLightMixin", "CaveLightPacketMixin", "UnderwaterFogMixin",
             "UnderwaterOverlayMixin", "UnderwaterParticleMixin", "ParticleMixin"));
         //? if >=1.21.11 {
         mixins.addAll(List.of("ChunkLayerMixin", "RenderSetupMixin", "RenderTypeAccessor", "BlockEntityStateAccessor",

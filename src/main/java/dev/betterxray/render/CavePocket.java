@@ -8,9 +8,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The player's own chamber. Published sets are immutable for the lifetime of every mesh task. */
+/**
+ * The player's own chamber. Published sets are immutable for the lifetime of every mesh task.
+ * While the player stays inside, it is only searched again after something it depends on changed
+ * ({@link #changed}).
+ */
 public final class CavePocket {
+    /** At most one new search per this many ticks while the player stays inside. */
     private static final int REFRESH_TICKS = 5;
+    /** Without a reported change, search again this rarely, for changes that bypass the hooks (other mods). */
+    private static final int UNCHANGED_REFRESH_TICKS = 100;
+    /** Search time per tick: the player waits for a chamber just entered, not for a refresh. */
+    private static final long ENTER_NANOS = 4_000_000L, REFRESH_NANOS = 1_000_000L;
     private static final int RECENTER = 16;
     private static final int MAX_DIRTY_SECTIONS = 512;
     private static final LongOpenHashSet EMPTY = new LongOpenHashSet();
@@ -19,6 +28,16 @@ public final class CavePocket {
     private static CaveRegion search;
     private static ClientLevel lastLevel;
     private static int ticks;
+    /**
+     * Chunk columns the published chamber / the running search read. A cell depends on nothing outside
+     * its own column: its block, its light and the blocks above and below it.
+     */
+    private static LongOpenHashSet columns = EMPTY;
+    private static LongOpenHashSet searchColumns = EMPTY;
+    /** Something changed in those columns since the last search started. */
+    private static boolean changed;
+    /** Searches started (used by tests). */
+    private static int searches;
 
     private CavePocket() {}
 
@@ -30,6 +49,17 @@ public final class CavePocket {
         return snapshot().contains(pos.asLong());
     }
 
+    public static int searches() {
+        return searches;
+    }
+
+    /** Blocks, light or the chunk itself changed in a chunk column of {@code level}. Client thread only. */
+    public static void changed(ClientLevel level, int chunkX, int chunkZ) {
+        if (level != lastLevel || changed) return;
+        long column = SectionPos.asLong(chunkX, 0, chunkZ);
+        changed = columns.contains(column) || searchColumns.contains(column);
+    }
+
     public static void tick(Minecraft client, boolean fullRebuild) {
         ClientLevel level = client.level;
         if (level == null || client.player == null || !XRayState.caveFind()) {
@@ -37,6 +67,7 @@ public final class CavePocket {
             anchor = null;
             search = null;
             lastLevel = null;
+            columns = searchColumns = EMPTY;
             ticks = 0;
             return;
         }
@@ -45,6 +76,7 @@ public final class CavePocket {
             pocket = EMPTY;
             search = null;
             anchor = null;
+            columns = searchColumns = EMPTY;
             XRayRenderController.requestRebuild();
             fullRebuild = true;
         }
@@ -60,21 +92,23 @@ public final class CavePocket {
         }
         if (search == null) {
             boolean inside = contains(eye);
-            if (inside && !fullRebuild && ++ticks < REFRESH_TICKS) return;
             // Keep the origin stable in vast caves where the safety limit can cut off the search.
-            boolean reuse = inside && anchor != null && anchor.distSqr(eye) < RECENTER * RECENTER
-                && cell(level, anchor) == CaveRegion.PASSABLE;
+            boolean near = inside && anchor != null && anchor.distSqr(eye) < RECENTER * RECENTER;
+            if (inside && !fullRebuild
+                && ++ticks < (changed || !near ? REFRESH_TICKS : UNCHANGED_REFRESH_TICKS)) return;
+            boolean reuse = near && cell(level, anchor) == CaveRegion.PASSABLE;
             start(level, reuse ? anchor : eye);
         } else if (!contains(eye) && !search.space.contains(eye.asLong())) {
             // The player entered another chamber while the previous search was running.
             start(level, eye);
         }
-        if (!search.advance()) return;
+        if (!search.advance(contains(eye) ? REFRESH_NANOS : ENTER_NANOS)) return;
         if (!search.space.contains(eye.asLong())) {
             // A new wall split the room between the anchor and the player.
             start(level, eye);
             return;
         }
+        columns = searchColumns;
         publish(client, search.space, fullRebuild);
     }
 
@@ -89,8 +123,15 @@ public final class CavePocket {
 
     private static void start(ClientLevel level, BlockPos origin) {
         anchor = origin;
+        changed = false;
+        searches++;
+        LongOpenHashSet read = searchColumns = new LongOpenHashSet();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        search = new CaveRegion(key -> cell(level, pos.set(key)), origin);
+        search = new CaveRegion(key -> {
+            pos.set(key);
+            read.add(SectionPos.asLong(pos.getX() >> 4, 0, pos.getZ() >> 4));
+            return cell(level, pos);
+        }, origin);
     }
 
     private static byte cell(ClientLevel level, BlockPos pos) {

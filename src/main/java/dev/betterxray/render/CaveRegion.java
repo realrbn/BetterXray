@@ -9,9 +9,10 @@ import net.minecraft.core.Direction;
 /** A six-connected chamber search. Only the finished space is shared with mesh workers. */
 final class CaveRegion {
     static final byte SOLID = 1, EDGE = 2, PASSABLE = 3;
-    // Interconnected ravines can span the whole loaded world. Bound work per tick and per search.
-    private static final int CELLS_PER_TICK = 8192;
+    // Interconnected ravines can span the whole loaded world. The caller bounds the time per step.
     private static final int MAX_CELLS = 131072;
+    /** Cells between two looks at the clock. */
+    private static final int CLOCK_CELLS = 64;
     private static final Direction[] DIRECTIONS = Direction.values();
 
     interface Cells {
@@ -29,9 +30,14 @@ final class CaveRegion {
         queue.enqueue(start.asLong());
     }
 
-    /** Resume the same search next tick until the entire chamber is ready to publish at once. */
-    boolean advance() {
-        for (int left = CELLS_PER_TICK; left > 0 && !queue.isEmpty(); left--) {
+    /**
+     * Resume the same search next tick until the entire chamber is ready to publish at once. Each step
+     * takes about {@code nanos}; it always gets at least {@link #CLOCK_CELLS} cells further.
+     */
+    boolean advance(long nanos) {
+        long start = System.nanoTime();
+        for (int step = 1; !queue.isEmpty(); step++) {
+            if (step % CLOCK_CELLS == 0 && System.nanoTime() - start >= nanos) return false;
             long current = queue.dequeueLong();
             for (Direction direction : DIRECTIONS) {
                 long neighbor = BlockPos.offset(current, direction);
